@@ -1,0 +1,10 @@
+[
+  {
+    "name": "Bash",
+    "input": {
+      "command": "echo \"--- status\"; tailscale status 2>&1 | head -8; echo \"--- backend/login\"; tailscale status --json 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); s=d[\"Self\"]; print(\"BackendState:\", d[\"BackendState\"]); print(\"AuthURL:\", d.get(\"AuthURL\")); print(\"KeyExpiry:\", s.get(\"KeyExpiry\")); print(\"Expired:\", s.get(\"Expired\")); print(\"Online:\", s.get(\"Online\"))' 2>&1; echo \"--- health\"; journalctl -u tailscaled --since \"24 hours ago\" --no-pager 2>/dev/null | grep -iE 'login-state|expired|needs login|key expir' | tail -6; echo \"--- unattended/operator\"; tailscale debug prefs 2>/dev/null | grep -E '\"(WantRunning|LoggedOut|ForceDaemon|OperatorUser)\"'",
+      "description": "Check Tailscale login state and key expiry"
+    },
+    "timestamp": "2026-11-30T22:59:38.470Z"
+  }
+]
