@@ -1,0 +1,31 @@
+# State
+
+Last updated 2026-10-10.
+
+## Current version
+- `v1.28.1`, released 2026-09-14, running live (`/api/health` confirms). No code changes since; the ledger keeps syncing hourly from PocketSmith and backing up nightly.
+- Release sequence since July: v1.4 (DE-review remediation, budget chronology) -> v1.18..1.22 (touch-safe dropdowns, pending prune and markers, unexplained-delta banner, income moves) -> v1.23 (materialised-month reconcile, income carry fold fix) -> v1.24.x (deterministic Why? sheet, unpaired-transfer component) -> v1.25.x (read-only diagnostic chat) -> v1.26 (split-source move) -> v1.27/1.28 (recurring moves folded into Move money) -> v1.28.1 (browser-local today).
+
+## Just done (this session, 2026-10-10)
+- Repo extracted from the `~/Documents/workspace` monorepo into its own git repo at `~/dev/envelope-os`. The old path is a symlink to the new one. systemd units `penny.service`, `penny-sync.service`, `penny-backup.service` repointed to the new `WorkingDirectory`; the running `penny.service` process was not restarted.
+- Added native Claude Code context: `CLAUDE.md`, `docs/context/{overview,facts,state,feedback,references}.md`, and moved `ISA.md` to `docs/context/ISA.md`. A fresh Claude Code session in this folder needs nothing outside the repo.
+
+## In progress
+- Nothing in flight. Working tree was clean apart from this context work.
+
+## Next step (owner decision needed first)
+The written plan (PROJECTS entry, June 2026) says: build the Basiq ingest (`IngestProvider` port, `BasiqProvider` with CDR consent flow and job polling, owned `Categoriser`) per `docs/BASIQ_MIGRATION_SPEC.md`, verifying the confirm-in-sandbox items (token scopes, consent handoff, job steps, transaction field names and sign) against the Basiq sandbox. Reality three months later: all shipped work went into the engine, modals and diagnostics on top of PocketSmith; zero Basiq code exists; PocketSmith sync still runs hourly and is the only feed. Before any Basiq build, Nick needs to confirm the pivot still stands and create the free Basiq developer account (dashboard.basiq.io) for sandbox keys. If the pivot is dropped, criteria ISC-1..3 (marked superseded) should be reinstated and ISC-105..128 retired.
+
+## Smaller open items
+- Deferred live UI probes: ISC-351 (Move money with a parent source), ISC-392 (recurring transaction row), ISC-410 (Repeat mode). Verify in a real browser on Nick's phone or an isolated instance.
+- `transaction_overrides` table exists but nothing reads it and the UI has no transfer toggle; the engine trusts PocketSmith's `is_transfer`. Recurs whenever physical cash is banked. The Basiq spec inherits the same trust (`class === 'transfer'`).
+- No client idempotency key on money endpoints: a retry after a timeout can double a move (affects single and split moves equally).
+- Expense/saving carryover baselines are static: activity between the baseline anchor and the range start is not refolded (Rental Bond case, 2026-08-12).
+- Wizard end-date applies only to changed lines; end an unchanged line via the detail-page version editor.
+- Widget blind spot: pending rows dated in an already-folded month are invisible until they post; the uncategorised line spans the visible range only.
+- `scripts/sync.ts` header comment still cites a 05:30 cron at the old workspace path; the hourly systemd timer is the truth.
+- Repo housekeeping: README status block is from 2026-06-26 and predates the build; `docs/decisions/` is empty.
+
+## Blockers
+- Basiq developer account (owner, external) for any ingest work.
+- Any ledger data fix needs Nick to do it in the UI or grant explicit permission for a named change; sessions never write to `~/.penny/penny.db`.

@@ -1,0 +1,516 @@
+[
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && git log --oneline -8 && ls && rg -il \"move money|moveMoney|envelope_move|moves\" --type ts -g '!node_modules' | head -40",
+      "description": "Inspect BudgetBuddy repo and find move-money code"
+    },
+    "timestamp": "2026-12-07T23:10:56.115Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/.claude/projects/-home-nicholas-wood--claude/memory/project-budgetbuddy-v1270-recurring-moves.md"
+    },
+    "timestamp": "2026-12-07T23:10:56.713Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && cat CLAUDE.md | head -80; ls docs docs/context 2>/dev/null",
+      "description": "Read BudgetBuddy project context"
+    },
+    "timestamp": "2026-12-07T23:11:00.567Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && systemctl --user is-active penny; curl -s 127.0.0.1:8787/api/health; echo; T=$CLAUDE_JOB_DIR/tmp/db; mkdir -p $T && cp ~/.penny/penny.db* $T/ && cat > $CLAUDE_JOB_DIR/tmp/q.ts <<'EOF'\nimport { Database } from \"bun:sqlite\";\nconst db = new Database(process.argv[2], { readonly: true });\nconst cols = db.query(\"pragma table_info(money_movements)\").all().map((c:any)=>c.name);\nconsole.log(cols.join(\",\"));\nconst envs = Object.fromEntries(db.query(\"select id,name from envelopes\").all().map((e:any)=>[e.id,e.name]));\nconst rows = db.query(\"select * from money_movements order by rowid desc limit 8\").all() as any[];\nfor (const r of rows) console.log(JSON.stringify({...r, from: envs[r.from_envelope_id], to: envs[r.to_envelope_id]}));\nEOF\nbun $CLAUDE_JOB_DIR/tmp/q.ts $T/penny.db",
+      "description": "Check service and read recent money moves from a DB copy"
+    },
+    "timestamp": "2026-12-07T23:11:06.332Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && rg -n \"money_movements|movement\" src/store/sqlite.ts src/server/handlers/*.ts src/server/app.ts 2>/dev/null | rg -i \"transaction|list|join|envelope\" | head -40; ls src/store src/server/handlers",
+      "description": "Find where moves join into transaction lists"
+    },
+    "timestamp": "2026-12-07T23:11:10.446Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/Documents/workspace/projects/envelope-os/src/server/handlers/transactions.ts",
+      "offset": 60,
+      "limit": 130
+    },
+    "timestamp": "2026-12-07T23:11:12.380Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && rg -n \"function applyTransactionFilters\" -A40 src | head -60; echo ----; rg -n \"isMovement|inc-|income\" web/src/pages/TransactionsPage.tsx web/src/pages/EnvelopeDetailPage.tsx | head -40",
+      "description": "Inspect transaction filters and page handling of moves"
+    },
+    "timestamp": "2026-12-07T23:11:18.193Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/Documents/workspace/projects/envelope-os/web/src/pages/TransactionsPage.tsx",
+      "offset": 95,
+      "limit": 140
+    },
+    "timestamp": "2026-12-07T23:11:21.172Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && TZ=Australia/Melbourne date -d @1796684876; rg -n \"invalidate|qk\\.|queryKeys\" web/src/components/MoveMoneyModal.tsx | head; echo ---; rg -n \"useMoveMoney|function useMove|moveMoney\" -A25 web/src/lib/queries.ts | rg -n \"invalidat|onSuccess|qk|Key\" | head -20",
+      "description": "Check move timestamp and cache invalidation after a move"
+    },
+    "timestamp": "2026-12-07T23:11:26.022Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && sed -n 190,210p web/src/components/MoveMoneyModal.tsx; echo ----; sed -n 280,305p web/src/components/MoveMoneyModal.tsx; echo ----; rg -n \"export function useInvalidateBudget\" -A25 web/src/lib/*.ts*; rg -n \"transactions\" web/src/lib/queryKeys.ts",
+      "description": "Read invalidation after one-off vs recurring move"
+    },
+    "timestamp": "2026-12-07T23:11:28.976Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && rg -n \"staleTime|refetchOnWindowFocus\" web/src | head; git status --short; git remote -v; git branch --show-current; rg -n \"listIncome|incomes\" src/server/handlers/envelopes.ts | sed -n 1,8p; rg -n \"invalidateBudget\\(\\)\" web/src | head -20",
+      "description": "Check cache settings, git state and invalidation call sites"
+    },
+    "timestamp": "2026-12-07T23:11:39.245Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && rg -n \"useTransactions|useEnvelopeDetail|transactions\" web/src/pages/EnvelopeDetailPage.tsx | head -15; echo ---; rg -n \"movement|Movement\" src/server/handlers/envelopes.ts | head -30",
+      "description": "Trace how envelope detail lists transactions and moves"
+    },
+    "timestamp": "2026-12-07T23:11:47.831Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && git branch -a; git log --oneline -3 --all; sed -n 1,80p web/src/lib/queries.test.tsx; rg -n \"Moved from|Moved to\" test | head",
+      "description": "Inspect branches and relevant existing tests"
+    },
+    "timestamp": "2026-12-07T23:12:00.204Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && sed -n 1,60p test/routes-version-delete.test.ts; sed -n 140,180p test/routes-version-delete.test.ts; rg -n \"income|Income\" test/routes-move-edit-movements.test.ts | head",
+      "description": "Read test harness pattern for move rows"
+    },
+    "timestamp": "2026-12-07T23:12:03.649Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && git switch -c fix/move-shows-in-transactions && python3 - 2>/dev/null; cat >> test/routes-version-delete.test.ts <<'EOF'\n\ndescribe(\"movement line items from an income envelope (2026-12-08)\", () => {\n  test(\"a move out of an income envelope names the income source, not its id\", async () => {\n    const t = await makeTestApp();\n    const cookie = await t.signIn();\n    const mk = async (body: unknown) => {\n      const res = await postJson(t.app, \"/api/envelopes\", body, cookie);\n      expect(res.status).toBe(200);\n      return ((await res.json()) as CreateEnvelopeResponse).id;\n    };\n    const adhoc = await mk({ name: \"Adhoc\", type: \"income\", parentId: null, budgetedCents: 50000, targetCents: 50000 });\n    const accountant = await mk({ name: \"Accountant\", type: \"expense\", budgetedCents: 10000 });\n    const move = await postJson(\n      t.app,\n      \"/api/move\",\n      { fromEnvelopeId: adhoc, toEnvelopeId: accountant, amountCents: 30800, scope: \"this_month\" },\n      cookie,\n    );\n    expect(move.status).toBe(200);\n\n    const listFor = async (envelopeId: string) => {\n      const res = await getJson(t.app, `/api/transactions?envelopeId=${envelopeId}`, cookie);\n      expect(res.status).toBe(200);\n      return ((await res.json()) as { items: { payee: string; amountCents: number; envelopeName: string | null; isMovement?: boolean }[] }).items;\n    };\n    const inn = (await listFor(accountant)).find((i) => i.isMovement === true);\n    const out = (await listFor(adhoc)).find((i) => i.isMovement === true);\n    expect(inn?.payee).toBe(\"Moved from Adhoc\");\n    expect(inn?.amountCents).toBe(30800);\n    expect(out?.payee).toBe(\"Moved to Accountant\");\n    expect(out?.envelopeName).toBe(\"Adhoc\");\n    expect(out?.amountCents).toBe(-30800);\n  });\n});\nEOF\nbun test test/routes-version-delete.test.ts 2>&1 | tail -15",
+      "description": "Create fix branch and add failing income-move test"
+    },
+    "timestamp": "2026-12-07T23:12:11.305Z"
+  },
+  {
+    "name": "ToolSearch",
+    "input": {
+      "query": "select:TaskStop"
+    },
+    "timestamp": "2026-12-07T23:22:14.834Z"
+  },
+  {
+    "name": "TaskStop",
+    "input": {
+      "task_id": "bv35ofvql"
+    },
+    "timestamp": "2026-12-07T23:22:15.961Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && git branch --show-current; git status --short; rg -c \"income envelope \\(2026-12-08\\)\" test/routes-version-delete.test.ts",
+      "description": "Check branch and whether test was appended"
+    },
+    "timestamp": "2026-12-07T23:22:18.095Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/Documents/workspace/projects/envelope-os/test/routes-version-delete.test.ts",
+      "offset": 175
+    },
+    "timestamp": "2026-12-07T23:22:20.236Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/Documents/workspace/projects/envelope-os/test/routes-version-delete.test.ts",
+      "old_string": "    expect(grid.rows.find((r) => r.id === b)?.leftCents).toBe(12500);\n  });\n});\n",
+      "new_string": "    expect(grid.rows.find((r) => r.id === b)?.leftCents).toBe(12500);\n  });\n\n  test(\"a move out of an income envelope names the income source, not its id (2026-12-08)\", async () => {\n    const t = await makeTestApp();\n    const cookie = await t.signIn();\n    const mk = async (body: unknown) => {\n      const res = await postJson(t.app, \"/api/envelopes\", body, cookie);\n      expect(res.status).toBe(200);\n      return ((await res.json()) as CreateEnvelopeResponse).id;\n    };\n    const adhoc = await mk({ name: \"Adhoc\", type: \"income\", parentId: null, budgetedCents: 50000, targetCents: 50000 });\n    const accountant = await mk({ name: \"Accountant\", type: \"expense\", budgetedCents: 10000 });\n    const move = await postJson(\n      t.app,\n      \"/api/move\",\n      { fromEnvelopeId: adhoc, toEnvelopeId: accountant, amountCents: 30800, scope: \"this_month\" },\n      cookie,\n    );\n    expect(move.status).toBe(200);\n\n    const listFor = async (envelopeId: string) => {\n      const res = await getJson(t.app, `/api/transactions?envelopeId=${envelopeId}`, cookie);\n      expect(res.status).toBe(200);\n      return ((await res.json()) as {\n        items: { payee: string; amountCents: number; envelopeName: string | null; isMovement?: boolean }[];\n      }).items;\n    };\n    const inn = (await listFor(accountant)).find((i) => i.isMovement === true);\n    const out = (await listFor(adhoc)).find((i) => i.isMovement === true);\n    expect(inn?.payee).toBe(\"Moved from Adhoc\");\n    expect(inn?.amountCents).toBe(30800);\n    expect(out?.payee).toBe(\"Moved to Accountant\");\n    expect(out?.envelopeName).toBe(\"Adhoc\");\n    expect(out?.amountCents).toBe(-30800);\n  });\n});\n"
+    },
+    "timestamp": "2026-12-07T23:22:26.878Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/Documents/workspace/projects/envelope-os && timeout 180 bun test test/routes-version-delete.test.ts < /dev/null 2>&1 | tail -20",
+      "description": "Run the new test, expecting failure",
+      "timeout": 200000
+    },
+    "timestamp": "2026-12-07T23:22:27.928Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && rg -n \"api.post\\(\\\"/move\\\"\" -A60 src/server/handlers/envelopes.ts | rg -n \"income|Income|400|error\" | head -20; rg -n \"inc-\" src --type ts | head",
+      "description": "Find income handling in the move endpoint"
+    },
+    "timestamp": "2026-12-07T23:37:52.358Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && sed -n 1065,1110p src/envelope/service.ts; rg -n \"\\\"/move\\\"\" -A25 src/server/handlers/envelopes.ts | head -40",
+      "description": "Read income-source move logic in the service"
+    },
+    "timestamp": "2026-12-07T23:37:54.565Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && mkdir -p $CLAUDE_JOB_DIR/tmp && cat > test/zz-probe.test.ts <<'EOF'\nimport { test } from \"bun:test\";\nimport { makeTestApp, postJson, getJson } from \"./server-test-app.ts\";\ntest(\"probe\", async () => {\n  const t = await makeTestApp(); const cookie = await t.signIn();\n  const a = await (await postJson(t.app, \"/api/envelopes\", { name: \"Adhoc\", type: \"income\", parentId: null, budgetedCents: 50000, targetCents: 50000 }, cookie)).json();\n  const b = await (await postJson(t.app, \"/api/envelopes\", { name: \"Accountant\", type: \"expense\", budgetedCents: 10000 }, cookie)).json();\n  console.log(a, b);\n  const g = await (await getJson(t.app, \"/api/envelopes\", cookie)).json() as any;\n  console.log(JSON.stringify(g.income.map((i: any) => [i.id, i.name, i.leftCents])));\n  const m = await postJson(t.app, \"/api/move\", { fromEnvelopeId: a.id, toEnvelopeId: b.id, amountCents: 30800, scope: \"this_month\" }, cookie);\n  console.log(m.status, await m.text());\n});\nEOF\ntimeout 120 bun test test/zz-probe.test.ts </dev/null 2>&1 | tail -8; rm test/zz-probe.test.ts",
+      "description": "Probe income envelope move response in test app",
+      "timeout": 150000
+    },
+    "timestamp": "2026-12-07T23:38:00.741Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && rg -ln \"in excess of its budget|fromEnvelopeId: inc|income.*move|move.*income\" test | head; rg -n \"seedTransaction|insertTransaction|upsertTransactions|appendTransactions\" test/server-test-app.ts test/*.ts | head -8",
+      "description": "Find test helpers seeding income transactions"
+    },
+    "timestamp": "2026-12-07T23:38:05.517Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && rg -n \"export (interface|type) TestApp\" -A12 test/server-test-app.ts; rg -n \"appendMovement|insertMovement|recordMovement|addMovement\" src/store/sqlite.ts src/platform/*.ts | head -5",
+      "description": "Check TestApp shape and movement store method"
+    },
+    "timestamp": "2026-12-07T23:38:09.187Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && rg -n \"interface MoneyMovement\" -A14 src/domain/types.ts; rg -n \"signIn\\(\\)\" -B2 -A6 test/server-test-app.ts | rg -n \"userId|local|USER\" | head -3",
+      "description": "Read MoneyMovement type and test user id"
+    },
+    "timestamp": "2026-12-07T23:38:11.529Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && sed -n 36,80p test/server-test-app.ts | rg -n \"user|User\" | head",
+      "description": "Find the test user id"
+    },
+    "timestamp": "2026-12-07T23:38:13.310Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && rg -n \"\\\"local\\\"|userId|USER_ID\" test/server-test-app.ts | head; rg -n \"store.appendMovement\" test | head -3",
+      "description": "Find test user id and appendMovement usage in tests"
+    },
+    "timestamp": "2026-12-07T23:38:15.359Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/dev/envelope-os/test/routes-move-edit-movements.test.ts",
+      "offset": 98,
+      "limit": 16
+    },
+    "timestamp": "2026-12-07T23:38:17.437Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/test/routes-version-delete.test.ts",
+      "old_string": "    const move = await postJson(\n      t.app,\n      \"/api/move\",\n      { fromEnvelopeId: adhoc, toEnvelopeId: accountant, amountCents: 30800, scope: \"this_month\" },\n      cookie,\n    );\n    expect(move.status).toBe(200);\n\n    const listFor = async (envelopeId: string) => {\n      const res = await getJson(t.app, `/api/transactions?envelopeId=${envelopeId}`, cookie);",
+      "new_string": "    // Written straight to the store: the bug is in the read path, and the move\n    // endpoint's income-excess cap would need seeded receipts to allow it.\n    await t.store.appendMovement(LOCAL_USER_ID, {\n      id: \"m-income\",\n      userId: LOCAL_USER_ID,\n      ts: Date.now(),\n      fromEnvelopeId: adhoc,\n      toEnvelopeId: accountant,\n      amountCents: 30800,\n      scope: \"this_month\",\n      actor: \"ui\",\n      correlationId: \"c-income\",\n    });\n\n    const listFor = async (envelopeId: string) => {\n      const res = await getJson(t.app, `/api/transactions?envelopeId=${envelopeId}`, cookie);"
+    },
+    "timestamp": "2026-12-07T23:38:23.116Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/test/routes-version-delete.test.ts",
+      "old_string": "import { makeTestApp, postJson, getJson, type TestApp } from \"./server-test-app.ts\";",
+      "new_string": "import { makeTestApp, postJson, getJson, LOCAL_USER_ID, type TestApp } from \"./server-test-app.ts\";"
+    },
+    "timestamp": "2026-12-07T23:38:24.367Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && timeout 120 bun test test/routes-version-delete.test.ts </dev/null 2>&1 | rg -n \"Expected|Received|pass|fail\" | head",
+      "description": "Run new test expecting the name bug",
+      "timeout": 150000
+    },
+    "timestamp": "2026-12-07T23:38:25.467Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/src/server/handlers/transactions.ts",
+      "old_string": "    const [txs, mappings, envelopes, movements] = await Promise.all([\n      container.store.listTransactions(session.userId, opts),\n      container.store.listMappings(session.userId),\n      container.store.listEnvelopes(session.userId),\n      container.store.listMovements(session.userId),\n    ]);\n    const nameById = new Map(envelopes.map((e) => [e.id, e.name]));",
+      "new_string": "    const [txs, mappings, envelopes, movements, incomes] = await Promise.all([\n      container.store.listTransactions(session.userId, opts),\n      container.store.listMappings(session.userId),\n      container.store.listEnvelopes(session.userId),\n      container.store.listMovements(session.userId),\n      container.store.listIncomeEnvelopes(session.userId),\n    ]);\n    // Income envelopes live in their own table; without them a move out of (or\n    // into) an income envelope reads as its raw id (2026-12-08, Adhoc → Accountant).\n    const nameById = new Map<string, string>(envelopes.map((e) => [e.id, e.name]));\n    for (const i of incomes) if (!nameById.has(i.id)) nameById.set(i.id, i.name);"
+    },
+    "timestamp": "2026-12-07T23:38:31.029Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.ts",
+      "old_string": "    void qc.invalidateQueries({ queryKey: qk.carryoverHistoryRoot });\n  }, [qc]);",
+      "new_string": "    void qc.invalidateQueries({ queryKey: qk.carryoverHistoryRoot });\n    // Money moves and distributes write movement line items into the\n    // transaction lists (Transactions page, envelope detail). Without this a\n    // one-off move left the open detail list stale until reload (2026-12-08).\n    void qc.invalidateQueries({ queryKey: [\"transactions\"] });\n  }, [qc]);"
+    },
+    "timestamp": "2026-12-07T23:38:33.080Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && timeout 120 bun test test/routes-version-delete.test.ts </dev/null 2>&1 | tail -4",
+      "description": "Rerun income-name test",
+      "timeout": 150000
+    },
+    "timestamp": "2026-12-07T23:38:33.982Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/dev/envelope-os/src/server/handlers/transactions.ts",
+      "offset": 84,
+      "limit": 8
+    },
+    "timestamp": "2026-12-07T23:38:36.713Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.ts",
+      "offset": 260,
+      "limit": 16
+    },
+    "timestamp": "2026-12-07T23:38:37.414Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/src/server/handlers/transactions.ts",
+      "old_string": "    const [txs, mappings, envelopes, movements] = await Promise.all([\n      container.store.listTransactions(session.userId, opts),\n      container.store.listMappings(session.userId),\n      container.store.listEnvelopes(session.userId),\n      container.store.listMovements(session.userId),\n    ]);\n    const nameById = new Map(envelopes.map((e) => [e.id, e.name]));",
+      "new_string": "    const [txs, mappings, envelopes, movements, incomes] = await Promise.all([\n      container.store.listTransactions(session.userId, opts),\n      container.store.listMappings(session.userId),\n      container.store.listEnvelopes(session.userId),\n      container.store.listMovements(session.userId),\n      container.store.listIncomeEnvelopes(session.userId),\n    ]);\n    // Income envelopes live in their own table; without them a move out of (or\n    // into) an income envelope reads as its raw id (2026-12-08, Adhoc to Accountant).\n    const nameById = new Map<string, string>(envelopes.map((e) => [e.id, e.name]));\n    for (const i of incomes) if (!nameById.has(i.id)) nameById.set(i.id, i.name);"
+    },
+    "timestamp": "2026-12-07T23:38:41.829Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.ts",
+      "old_string": "    void qc.invalidateQueries({ queryKey: qk.carryoverHistoryRoot });\n  }, [qc]);",
+      "new_string": "    void qc.invalidateQueries({ queryKey: qk.carryoverHistoryRoot });\n    // Money moves and distributes write movement line items into the\n    // transaction lists (Transactions page, envelope detail). Without this a\n    // one-off move left an open list stale until reload (2026-12-08).\n    void qc.invalidateQueries({ queryKey: [\"transactions\"] });\n  }, [qc]);"
+    },
+    "timestamp": "2026-12-07T23:38:43.822Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.test.tsx",
+      "offset": 12,
+      "limit": 50
+    },
+    "timestamp": "2026-12-07T23:38:44.572Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && rg -n \"export function useTransactions\" -A10 web/src/lib/queries.ts; sed -n 60,70p web/src/lib/queries.test.tsx",
+      "description": "Read useTransactions call shape and test tail"
+    },
+    "timestamp": "2026-12-07T23:39:22.795Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.test.tsx",
+      "old_string": "let netCalls = 0;\n\nconst call = mock(async (path: string) => {",
+      "new_string": "let netCalls = 0;\nlet txCalls = 0;\n\nconst call = mock(async (path: string) => {\n  if (path === \"GET /api/transactions\") {\n    txCalls += 1;\n    return { items: [], totalCount: 0 };\n  }"
+    },
+    "timestamp": "2026-12-07T23:39:25.452Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.test.tsx",
+      "old_string": "const { useNetPosition, useInvalidateBudget } = await import(\"@/lib/queries\");",
+      "new_string": "const { useNetPosition, useInvalidateBudget, useTransactions } = await import(\"@/lib/queries\");\n\nfunction TxHarness() {\n  const { data } = useTransactions({ envelopeId: \"env-accountant\" });\n  const invalidateBudget = useInvalidateBudget();\n  return (\n    <div>\n      <span data-testid=\"tx-loaded\">{data ? \"yes\" : \"no\"}</span>\n      <button onClick={() => invalidateBudget()}>invalidate</button>\n    </div>\n  );\n}"
+    },
+    "timestamp": "2026-12-07T23:39:27.502Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/web/src/lib/queries.test.tsx",
+      "old_string": "    await waitFor(() => expect(netCalls).toBe(2));\n  });\n});",
+      "new_string": "    await waitFor(() => expect(netCalls).toBe(2));\n  });\n\n  it(\"refetches an open ['transactions'] list so a one-off move shows up (2026-12-08)\", async () => {\n    txCalls = 0;\n    render(\n      <TestQueryProvider>\n        <TxHarness />\n      </TestQueryProvider>\n    );\n    await waitFor(() => expect(screen.getByTestId(\"tx-loaded\")).toHaveTextContent(\"yes\"));\n    expect(txCalls).toBe(1);\n\n    fireEvent.click(screen.getByRole(\"button\", { name: \"invalidate\" }));\n\n    await waitFor(() => expect(txCalls).toBe(2));\n  });\n});"
+    },
+    "timestamp": "2026-12-07T23:39:30.004Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && timeout 300 bun test test/routes-version-delete.test.ts web/src/lib/queries.test.tsx </dev/null 2>&1 | tail -5; git stash -q -- web/src/lib/queries.ts && timeout 120 bun test web/src/lib/queries.test.tsx </dev/null 2>&1 | tail -3; git stash pop -q && git diff --stat",
+      "description": "Run targeted tests, and confirm the web test fails without the fix",
+      "timeout": 450000
+    },
+    "timestamp": "2026-12-07T23:39:31.551Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && (bun run typecheck && bun run lint) </dev/null 2>&1 | tail -6; timeout 500 bun test </dev/null 2>&1 | tail -5",
+      "description": "Run typecheck, lint and full test suite",
+      "timeout": 600000
+    },
+    "timestamp": "2026-12-07T23:39:36.308Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && sed -n 1,25p docs/context/state.md",
+      "description": "Read project state file header"
+    },
+    "timestamp": "2026-12-07T23:40:14.246Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/docs/context/state.md",
+      "old_string": "## In progress\n- Nothing in flight. Working tree was clean apart from this context work.",
+      "new_string": "## In progress\n- 2026-12-08, branch `fix/move-shows-in-transactions` (committed, NOT released): Nick's one-off move Adhoc to Accountant ($308.00) saved but did not appear in the open transactions list. Cause: `useInvalidateBudget` never invalidated `[\"transactions\"]`, so the envelope detail page (which hosts Move money) kept its cached list; only the recurring path invalidated it. Also the transactions handler resolved names from `envelopes` only, so moves from income envelopes read as the raw id. Both fixed with tests (619 pass). Release needs Nick's go-ahead: merge, bump to v1.28.2, clean-checkout build, restart penny."
+    },
+    "timestamp": "2026-12-07T23:40:18.392Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && git status --short && git add src/server/handlers/transactions.ts web/src/lib/queries.ts web/src/lib/queries.test.tsx test/routes-version-delete.test.ts docs/context/state.md && git commit -q -m \"fix: one-off moves show in open transaction lists; name income sources\n\nuseInvalidateBudget now invalidates ['transactions'], so the envelope detail\nand Transactions lists refetch after a one-off move or distribute (only the\nrecurring path did before). The transactions handler resolves income\nenvelope names, so a move out of Adhoc reads 'Moved from Adhoc', not its id.\" && git log --oneline -1 && git switch -q chore/native-claude-context && git branch --show-current",
+      "description": "Commit fix on branch and restore original checkout branch"
+    },
+    "timestamp": "2026-12-07T23:40:20.846Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && git show --stat --oneline fix/move-shows-in-transactions | tail -6; git status --short",
+      "description": "Verify fix commit contents"
+    },
+    "timestamp": "2026-12-07T23:40:24.906Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && git status --short; git branch --show-current; git log --oneline -1; git worktree list; grep '\"version\"' package.json; ls -la web/dist | head -3; systemctl --user show penny -p WorkingDirectory -p ExecStart | head -3",
+      "description": "Check checkout state, version, and service config"
+    },
+    "timestamp": "2026-12-07T23:41:46.272Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && git merge --ff-only -q fix/move-shows-in-transactions && sed -i 's/\"version\": \"1.28.1\"/\"version\": \"1.28.2\"/' package.json && grep '\"version\"' package.json && git log --oneline -2",
+      "description": "Fast-forward fix and bump version to 1.28.2"
+    },
+    "timestamp": "2026-12-07T23:41:51.537Z"
+  },
+  {
+    "name": "Read",
+    "input": {
+      "file_path": "/home/nicholas-wood/dev/envelope-os/docs/context/state.md",
+      "limit": 16
+    },
+    "timestamp": "2026-12-07T23:41:53.115Z"
+  },
+  {
+    "name": "Edit",
+    "input": {
+      "replace_all": false,
+      "file_path": "/home/nicholas-wood/dev/envelope-os/docs/context/state.md",
+      "old_string": "Last updated 2026-10-10.\n\n## Current version\n- `v1.28.1`, released 2026-09-14, running live (`/api/health` confirms). No code changes since; the ledger keeps syncing hourly from PocketSmith and backing up nightly.\n- Release sequence since July: v1.4 (DE-review remediation, budget chronology) -> v1.18..1.22 (touch-safe dropdowns, pending prune and markers, unexplained-delta banner, income moves) -> v1.23 (materialised-month reconcile, income carry fold fix) -> v1.24.x (deterministic Why? sheet, unpaired-transfer component) -> v1.25.x (read-only diagnostic chat) -> v1.26 (split-source move) -> v1.27/1.28 (recurring moves folded into Move money) -> v1.28.1 (browser-local today).",
+      "new_string": "Last updated 2026-12-08.\n\n## Current version\n- `v1.28.2`, released 2026-12-08. Fix: a one-off move (or distribute) now invalidates `[\"transactions\"]` via `useInvalidateBudget`, so an open envelope detail or Transactions list shows the move without a reload (only the recurring path invalidated it before; Nick's Adhoc to Accountant $308.00 move was saved but invisible). The transactions handler also resolves income envelope names, so moves from an income envelope no longer read as the raw id.\n- Release sequence since July: v1.4 (DE-review remediation, budget chronology) -> v1.18..1.22 (touch-safe dropdowns, pending prune and markers, unexplained-delta banner, income moves) -> v1.23 (materialised-month reconcile, income carry fold fix) -> v1.24.x (deterministic Why? sheet, unpaired-transfer component) -> v1.25.x (read-only diagnostic chat) -> v1.26 (split-source move) -> v1.27/1.28 (recurring moves folded into Move money) -> v1.28.1 (browser-local today) -> v1.28.2 (moves show in open transaction lists, income names)."
+    },
+    "timestamp": "2026-12-07T23:41:59.434Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && git add package.json docs/context/state.md && git commit -q -m \"chore: release v1.28.2\" && git log --oneline -1 && git status --short",
+      "description": "Commit the version bump and state note"
+    },
+    "timestamp": "2026-12-07T23:42:00.269Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && WT=$CLAUDE_JOB_DIR/tmp/wt && git worktree add -q --detach $WT HEAD && cd $WT && bun install --frozen-lockfile </dev/null 2>&1 | tail -1 && bunx vite build </dev/null 2>&1 | tail -4 && ls web/dist",
+      "description": "Build frontend from a clean worktree at HEAD",
+      "timeout": 400000
+    },
+    "timestamp": "2026-12-07T23:42:06.918Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "LIVE=/home/nicholas-wood/dev/envelope-os; WT=/home/nicholas-wood/.claude/jobs/cd938c00/tmp/wt; set -e; mkdir -p ~/.penny/pre-deploy-snapshots && cp ~/.penny/penny.db ~/.penny/pre-deploy-snapshots/penny-pre-v1.28.2.db && cp -a $LIVE/web/dist $CLAUDE_JOB_DIR/tmp/dist-v1.28.1 && rm -rf $LIVE/web/dist.new && cp -a $WT/web/dist $LIVE/web/dist.new && mv $LIVE/web/dist $LIVE/web/dist.old && mv $LIVE/web/dist.new $LIVE/web/dist && rm -rf $LIVE/web/dist.old && systemctl --user restart penny && for i in 1 2 3 4 5 6 7 8 9 10; do r=$(curl -s 127.0.0.1:8787/api/health) && [ -n \"$r\" ] && break; sleep 1; done; echo \"$r\"; systemctl --user is-active penny",
+      "description": "Snapshot DB, swap in new build, restart penny, check health"
+    },
+    "timestamp": "2026-12-07T23:42:21.107Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd /home/nicholas-wood/dev/envelope-os && curl -s 127.0.0.1:8787/ | grep -o 'assets/index-[^\"]*\\.js' | head -1; ls web/dist/assets | grep '^index-.*\\.js$'; journalctl --user -u penny --since \"-3 min\" --no-pager | tail -5; git worktree remove --force /home/nicholas-wood/.claude/jobs/cd938c00/tmp/wt && git worktree list; git status --short",
+      "description": "Verify served bundle, logs, and clean up worktree"
+    },
+    "timestamp": "2026-12-07T23:42:27.322Z"
+  },
+  {
+    "name": "Bash",
+    "input": {
+      "command": "cd ~/dev/envelope-os && sed -n 1,60p test/browser-harness/README.md 2>/dev/null | head -60",
+      "description": "Read isolated-instance recipe"
+    },
+    "timestamp": "2026-12-07T23:43:57.763Z"
+  }
+]

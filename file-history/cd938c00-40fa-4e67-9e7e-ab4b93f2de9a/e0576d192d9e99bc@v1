@@ -1,0 +1,65 @@
+/**
+ * Invalidation contract (Phase 2, M2): a mutation's success calls
+ * `useInvalidateBudget`, and any component subscribed to a dependent query must
+ * refetch. This is the mechanism that keeps the net-position banner fresh after a
+ * money move without pushing the value into it. The API client is mocked so we
+ * can count fetches of the ['net-position'] query.
+ */
+import * as React from "react";
+import { describe, it, expect, mock } from "bun:test";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import * as realApi from "@/lib/api";
+import { TestQueryProvider } from "@/test/utils";
+
+let netCalls = 0;
+
+const call = mock(async (path: string) => {
+  if (path === "GET /api/net-position") {
+    netCalls += 1;
+    return {
+      ok: true,
+      cashOnHandCents: 0,
+      cardOwedCents: 0,
+      totalLeftCents: 0,
+      reconciledDeltaCents: 0,
+      sectionLeftCents: { income: 0, saving: 0, expense: 0, envelope: 0, working: 0 },
+    };
+  }
+  return {};
+});
+
+mock.module("@/lib/api", () => ({ ...realApi, call }));
+
+const { useNetPosition, useInvalidateBudget } = await import("@/lib/queries");
+
+function Harness() {
+  const { data } = useNetPosition();
+  const invalidateBudget = useInvalidateBudget();
+  return (
+    <div>
+      <span data-testid="loaded">{data ? "yes" : "no"}</span>
+      <button onClick={() => invalidateBudget()}>invalidate</button>
+    </div>
+  );
+}
+
+describe("useInvalidateBudget — dependent queries refetch on invalidation", () => {
+  it("refetches ['net-position'] after a mutation invalidates the budget", async () => {
+    netCalls = 0;
+    render(
+      <TestQueryProvider>
+        <Harness />
+      </TestQueryProvider>
+    );
+
+    // The subscribed net-position query fetches once on mount.
+    await waitFor(() => expect(screen.getByTestId("loaded")).toHaveTextContent("yes"));
+    expect(netCalls).toBe(1);
+
+    // Simulate a money move: invalidate the budget queries.
+    fireEvent.click(screen.getByRole("button", { name: "invalidate" }));
+
+    // The banner's query re-reads from the server (fresh net position).
+    await waitFor(() => expect(netCalls).toBe(2));
+  });
+});
