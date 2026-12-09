@@ -1,0 +1,146 @@
+"use client";
+
+import { sendSignInLinkToEmail } from "firebase/auth";
+import { useEffect, useState } from "react";
+import { auth } from "@/lib/firebase-client";
+import config from "../../../poc.config.json";
+
+const APP_NAME = config.name;
+const APP_ID = config.appId;
+const HUB_URL = process.env.NEXT_PUBLIC_HUB_URL ?? "https://poc.nicholaswood.com.au";
+
+/**
+ * Email-link sign-in, sent by Firebase. Passwords are off. Layout and wording
+ * ported from the AccessBuddy-pattern sign-in used on the Service Summary and
+ * Permission Assist (the 6-digit code option is not offered here: it needs a
+ * mail provider the platform does not configure).
+ *
+ * Two ways in, both always available:
+ *  - the LSV POC hub: one sign-in there opens every POC allocated to you;
+ *  - this POC's own email link, below, which needs nothing from the hub.
+ * On arrival the page asks the hub once, silently, whether you are already
+ * signed in there (the hub answers by sending you back with ?hub=...). Any
+ * ?hub= value means that question has been asked, so it is never asked twice
+ * and a hub outage cannot trap you: /sign-in?hub=none always shows the form.
+ */
+export default function SignIn() {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [hubNote, setHubNote] = useState<string | null>(null);
+  const [hubHref, setHubHref] = useState(`${HUB_URL}/launch/${APP_ID}`);
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const redirect = encodeURIComponent(p.get("redirect") ?? "/");
+    const hub = p.get("hub");
+    if (!hub) {
+      window.location.replace(`${HUB_URL}/launch/${APP_ID}?silent=1&redirect=${redirect}`);
+      return;
+    }
+    setHubHref(`${HUB_URL}/launch/${APP_ID}?redirect=${redirect}`);
+    if (hub === "noaccess") setHubNote("You are signed in to the LSV POC hub, but this POC has not been allocated to you. Ask the State Lifesaving Communications Officer to add you.");
+    if (hub === "failed") setHubNote("Signing in through the hub did not work this time. You can try again, or sign in here with your email.");
+    setChecking(false);
+  }, []);
+
+  async function sendLink() {
+    const redirect = new URLSearchParams(window.location.search).get("redirect") ?? "/";
+    await sendSignInLinkToEmail(auth, email.trim(), {
+      url: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirect)}`,
+      handleCodeInApp: true,
+    });
+    window.localStorage.setItem("emailForSignIn", email.trim());
+  }
+
+  async function handleSend(again: boolean) {
+    if (!email.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await sendLink();
+      if (again) setResent(true);
+      else setSent(true);
+    } catch {
+      setError("We could not send the sign-in link. Please try again shortly.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (checking)
+    return (
+      <main className="auth-shell">
+        <div className="auth-card sent">
+          <div className="spinner" />
+          <h1>{APP_NAME}</h1>
+          <p className="hint">Checking your sign-in...</p>
+        </div>
+      </main>
+    );
+
+  return (
+    <main className="auth-shell">
+      <div className="auth-card">
+        <h1>{APP_NAME}</h1>
+        <p className="sub">Life Saving Victoria. Sign in with your email, no password needed.</p>
+        {hubNote && <p className="error">{hubNote}</p>}
+        {!sent ? (
+          <>
+            <a className="hub-button" href={hubHref}>
+              Continue with the LSV POC hub
+            </a>
+            <p className="divider">
+              <span>or sign in to this POC only</span>
+            </p>
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSend(false)}
+              placeholder="you@example.com"
+            />
+            <button className="primary" onClick={() => handleSend(false)} disabled={loading || !email.trim()}>
+              {loading ? "Sending..." : "Send sign-in link"}
+            </button>
+            {error && <p className="error">{error}</p>}
+            <p className="hint">We will email you a sign-in link.</p>
+          </>
+        ) : (
+          <div className="sent">
+            <div className="icon">✉</div>
+            <p>
+              <strong>Check your email</strong>
+            </p>
+            <p className="hint">
+              We sent a sign-in link to <strong>{email}</strong>. Open it in this browser.
+            </p>
+            {resent && <p className="hint">Link resent.</p>}
+            {error && <p className="error">{error}</p>}
+            <div className="row">
+              <button className="link" onClick={() => handleSend(true)} disabled={loading}>
+                Resend link
+              </button>
+              <button
+                className="link"
+                onClick={() => {
+                  setSent(false);
+                  setResent(false);
+                  setError(null);
+                }}
+              >
+                Use a different email
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

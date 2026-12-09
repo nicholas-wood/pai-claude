@@ -65,3 +65,4 @@
 - [Permissions POC: how to change it](project-poc-permissions.md) — source in poc-permissions/page, build.py writes site/ + poc.json, reference group "Superuser (Do not update manually)", release-please switch pending, no signed-in probe access
 - [Release flow: PRs, not pushes](feedback-release-flow-prs-not-pushes.md) — PR, he merges, release-please release PR, he merges, deploy; never push to main or merge for him; set new repos up this way
 - [AccessBuddy PR #141 member emails + merge](project-accessbuddy-pr141-member-emails-merge.md) — additional emails with one primary, irreversible member merge; live v1.27.0 23 Nov; four defaults went in as built; prod duplicate report + Interceptor pass owed; merge coverage test gates new user columns
+- [Service Summary fire danger PR #8](project-service-summary-fire-danger.md) — BoM IDV18555 district ratings to job/sheet/Word export, CI green 9 Dec, awaiting merge; Dave Potter granted 4 Dec, never signed in

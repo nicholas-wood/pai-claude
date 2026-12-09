@@ -17,3 +17,6 @@ On 2026-11-22 Nick overruled my two-tier recommendation (shared project for no-d
 - Billing cap of five: a slot must be freed (retire `limsoc-pa-prod`) before the shared project can be linked; confirm with Nick before doing it.
 
 **How to apply:** do not propose separate projects per LSV POC again; build to the shared model. Related: [[feedback-separate-apps-stay-separate]] (still holds for repos and for not editing another thread's repo), [[project-limsoc-permission-assist]], [[gotcha-check-registry-delegation-before-dns-changes]].
+
+- 2026-12-09: password sign-in LIVE as an alternative to the email link on hub 0.3.0, Permission Assist 0.4.0, Service Summary 1.2.0; terraform applied (browser signUp blocked, ADMIN_ONLY_OPERATION). Users set a password via "Set or reset your password" (reset email verifies the address). sign-in-form.tsx is byte-identical across the three repos; re-copy from template/host on change. Mac platform tfvars lives at ~/pai-tmp/lsv-poc-platform/terraform/platform/platform.tfvars but that dir's .tf is stale: plan from a git archive of main plus that tfvars.
+- 2026-12-09: hub 0.4.0 adds admin "Set a password" on /admin (write-only by Nick's rule "but not view": never returned/logged/audited; marks email verified). Signed-in path unprobed live at ship.

@@ -1,0 +1,69 @@
+import base64
+def tpl(p): return base64.b64encode(open(p,'rb').read()).decode()
+src=open('index.before-ux.html').read()
+L=src.split('\n')
+def seg(a,b): return '\n'.join(L[a-1:b])
+head=seg(1,152)
+head=head.replace('<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>','<script src="/vendor/docx.min.js"></script>\n<script src="/vendor/xlsx.full.min.js"></script>\n<script src="/vendor/jszip.min.js"></script>')
+assert 'cdn.jsdelivr.net' not in head  # docx@8.5.0, xlsx@0.18.5, jszip@3.10.1 are vendored by `bun run vendor`
+head=head.replace('--on: #008236; --on-bg: #dcfce7; --recall: #c2410c; --recall-bg: #ffedd5; --var: #854d0e; --var-bg: #fef08a; --off: #c60c30; --off-bg: #ffe4e6;',
+ '--on: #006100; --on-bg: #c6efce; --recall: #974706; --recall-bg: #fcd5b4; --var: #5c4a00; --var-bg: #ffeb84; --off: #9c0006; --off-bg: #ffc7ce;')
+assert '#c6efce' in head
+head+='\n'+open('extra.css').read()+'</style>\n\n'
+js1=seg(300,433).replace('view: "report"','view: "services"')
+forms=seg(586,667).split('/* events form */')[0]
+forms=forms.replace('''  const today = todayMelb();
+  const title = kind === "sched"''', '''  const today = todayMelb();
+  if (kind === "sched" && !id && !draft) { const ends = (u.schedules || []).map(x => x.to); r.from = !ends.length ? today : ends.every(Boolean) ? addDays(ends.sort().at(-1), 1) : today; }
+  const title = kind === "sched"''')
+forms=forms.replace('''    if (kind === "sched" && !rec.days.length) return $("#dlg-err").textContent = "Tick at least one day.";''', '''    if (kind === "sched" && !rec.days.length) return $("#dlg-err").textContent = "Tick at least one day.";
+    if (kind === "sched") {
+      const clash = (u.schedules || []).find(o => o.id !== rec.id && overlaps(o, rec.from || "0000-01-01", rec.to || "9999-12-31") && (o.days || []).some(x => rec.days.includes(x)));
+      if (clash) return $("#dlg-err").innerHTML = `This overlaps the ongoing schedule <b>${esc(daysText(clash.days))} ${esc(clash.start)}${clash.end ? "-" + esc(clash.end) : ""}</b>, ${clash.from ? dmy(clash.from) : "now"} to ${clash.to ? dmy(clash.to) : "ongoing"}. Change the dates or days, or end that schedule first.`;
+    }''')
+assert "clash" in forms and "ends.sort" in forms
+a='''    if (kind === "adj") f += `<div class="wide"><div class="days seg" role="radiogroup" aria-label="This change is"><label><input type="radio" name="mode" value="replace" ${r.mode !== "add" ? "checked" : ""}><span>Instead of the schedule</span></label><label><input type="radio" name="mode" value="add" ${r.mode === "add" ? "checked" : ""}><span>In addition to it</span></label></div><div class="fhelp" style="margin-top:6px">Instead of, with no start time, means the service is not operating on those days.</div></div>`;'''
+assert a in forms; forms=forms.replace(a,'''    if (kind === "adj") f += `<div class="fhelp wide">Leave the times blank to keep the normal hours, for example when only the location changes. To stop the service, choose Offline as the type.</div>`;''')
+a='''    if (kind === "adj") rec.type = fd.get("vtype") || "Adjusted Hours";'''
+assert a in forms; forms=forms.replace(a, a+' if (kind === "adj") rec.mode = "replace";')
+wx=seg(687,740)+'\n'+seg(754,759)
+setup=seg(787,795).replace('''  $("#o-source").textContent''','''  const li = S.settings?.lastImport; $("#ossd-last").textContent = li ? `Last updated from ${li.file} on ${new Date(li.at).toLocaleString("en-AU", { dateStyle: "medium", timeStyle: "short" })}.` : "";
+  $("#o-source").textContent''')
+export=seg(797,894).replace('async function exportDocx()','async function exportDocxPlain()').replace('...ds.map(d => cell(S.weather[d]?.regions?.[r]?.[k] ?? "", { align: X.AlignmentType.CENTER }))','...ds.map(d => cell(wxOut(S.weather[d]?.regions?.[r]?.[k]), { align: X.AlignmentType.CENTER }))').replace('$("#r-contacts").checked && ','').replace('if ($("#r-weather").checked) {','{').replace('if ($("#r-events").checked) {','{')
+assert export.count('wxOut(')==1  # blank weather figures read "Not available" in the generated document too
+data=seg(896,953)
+out=head+open('markup.html').read()+'\n'+js1+'\n\n'+open('views.js').read()+'\n'+open('dayview.js').read()+'\n'+open('links.js').read()+'\n'+open('template.js').read()+'\nconst TPL_FRIMON = "'+tpl('templates/fri-mon.docx')+'";\nconst TPL_TUEFRI = "'+tpl('templates/tue-fri.docx')+'";\n'+'\n'+forms+'\n\n'+open('import.js').read()+'\n\n/* ---------- weather feed ---------- */\n'+wx+'\n\n'+setup+'\n\n'+export+'\n\n'+data+'\n\n'+open('wiring.js').read()+'</script>\n'
+for a,c in [
+ ('function inFilter(u) { return (!S.filters.areas.size || S.filters.areas.has(u.area))','function inFilter(u) { return (!S.filters.areas.size || S.filters.areas.has(u.area)) && (!S.filters.sub || u.regionName === S.filters.sub)'),
+('''function evInFilter(e) {
+  const u = e.unitCode && S.units[e.unitCode]; const area = u ? u.area : e.area;
+  return !S.filters.areas.size || !area || S.filters.areas.has(area);
+}
+''',''),
+ ('''function resolve(u, d) {
+  const off = (u.offline || []).find(o => covers(o, d));
+  if (off) return { status: "Offline", hours: "", location: u.location, source: "offline", reason: off.reason || "Offline" };''','''function resolve(u, d, noEvents) {
+  u = host(u);
+  const off = (u.offline || []).find(o => covers(o, d));
+  if (off) return { status: "Offline", hours: "", location: u.location, source: "offline", reason: off.reason || "Offline" };
+  const evo = !noEvents && eventOff(u, d);
+  if (evo) return { status: "Offline", hours: "", location: u.location, source: "event", reason: "Event: " + evo.name };'''),
+ ('  if (replace.length) { blocks = [...replace, ...add];','  if (replace.length) { blocks = [...replace.flatMap(a => a.start || notOp(a) ? [a] : rules.map(x => ({ ...x, location: a.location || x.location, status: a.status || x.status }))), ...add];'),
+ ('const what = a.mode === "replace" ? (a.start ? `${a.start}${a.end ? "-" + a.end : ""}` : "not operating") : `extra hours ${a.start}${a.end ? "-" + a.end : ""}`;','const what = (a.mode === "replace" ? (a.start ? `${a.start}${a.end ? "-" + a.end : ""}` : notOp(a) ? "not operating" : "normal hours") : `extra hours ${a.start}${a.end ? "-" + a.end : ""}`) + (a.location ? " at " + a.location : "");'),
+ ('  return { text: lines.join("\\n\\n"), gaps:','  return { text: summaryText(days, units), gaps:'),
+ ('for (const u of units) for (const o of (u.offline || [])) if','for (const u of units) for (const o of (host(u).offline || [])) if'),
+ ('for (const u of units) for (const a of (u.adjustments || [])) {','for (const u of units) for (const a of (host(u).adjustments || [])) {'),
+ ('!(u.offline || []).some(o => covers(o, d))','!(host(u).offline || []).some(o => covers(o, d)) && !eventOff(host(u), d)'),
+ ('  if (offs.length) lines.push("Offline: "','''  for (const u of units) for (const e of Object.values(S.events)) if (days.some(d => covers(e, d)) && evUnits(e).some(x => x.offline && groupCodes(host(u)).includes(x.code)))
+    offs.push(`${u.label} (at ${e.name}, ${e.to && e.to !== e.from ? nice(e.from) + " to " + nice(e.to) : nice(e.from)})`);
+  if (offs.length) lines.push("Offline: "'''),
+ ('if (!S.filters.areas.size || S.filters.areas.has(area)) out.push([area, wa[area] || []]);','if (!S.filters.areas.size || S.filters.areas.has(area)) out.push([area, (wa[area] || []).filter(r => !S.filters.sub || r === S.filters.sub)]);'),
+ ('[...S.filters.areas].sort().join("+") || "all", [...S.filters.cats]','[...S.filters.areas].sort().join("+") || "all", S.filters.sub || "", [...S.filters.cats]'),
+ ('const areaTxt = S.filters.areas.size ? [...S.filters.areas].join(", ") + " area" + (S.filters.areas.size > 1 ? "s" : "") : "all areas";','const areaTxt = S.filters.sub ? S.filters.sub + " area" : S.filters.areas.size ? [...S.filters.areas].join(", ") + " region" : "all regions";'),
+ ('if (S.filters.areas.size || S.filters.cats.size) kids.push(p([t("SCOPE: ", { bold: true }), t([S.filters.areas.size ? [...S.filters.areas].join(", ") + " area" : "All areas"','if (S.filters.sub || S.filters.areas.size || S.filters.cats.size) kids.push(p([t("SCOPE: ", { bold: true }), t([S.filters.sub ? S.filters.sub + " area" : S.filters.areas.size ? [...S.filters.areas].join(", ") + " region" : "All regions"'),
+ ('${S.filters.areas.size ? " - " + [...S.filters.areas].join(" ") : ""}.docx','${S.filters.sub ? " - " + S.filters.sub : S.filters.areas.size ? " - " + [...S.filters.areas].join(" ") : ""}.docx'),
+ ('filters: { from: "", to: "", areas: new Set(), cats: new Set() }','filters: { from: "", to: "", areas: new Set(), cats: new Set(), sub: "" }'),
+]:
+    assert a in out, a[:70]; out=out.replace(a,c)
+n=out.count('r.source === "offline"'); assert n>=2, n; out=out.replace('r.source === "offline"','r.status === "Offline"')
+open('index.html','w').write(out); print(len(out))

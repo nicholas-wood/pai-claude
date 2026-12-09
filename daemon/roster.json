@@ -1,69 +1,8 @@
 {
   "proto": 1,
-  "supervisorPid": 1909885,
-  "updatedAt": 1796688581788,
+  "supervisorPid": 3716463,
+  "updatedAt": 1796806482744,
   "workers": {
-    "cd938c00": {
-      "pid": 3537217,
-      "procStart": "894131979",
-      "sessionId": "cd938c00-40fa-4e67-9e7e-ab4b93f2de9a",
-      "rendezvousSock": "/tmp/cc-daemon-1000/14adf565/rv/cd938c00.sock",
-      "ptySock": "/tmp/cc-daemon-1000/14adf565/spare/5a8b4bd3.pty.sock",
-      "cliVersion": "2.1.332",
-      "startedAt": 1796684932976,
-      "attempt": 1,
-      "cwd": "/home/nicholas-wood/.claude",
-      "dispatch": {
-        "proto": 1,
-        "short": "cd938c00",
-        "nonce": "18566b2b",
-        "sessionId": "cd938c00-40fa-4e67-9e7e-ab4b93f2de9a",
-        "createdAt": 1796684932962,
-        "source": "spare",
-        "cwd": "/home/nicholas-wood/.claude",
-        "launch": {
-          "mode": "prompt",
-          "args": [
-            "--session-id",
-            "cd938c00-40fa-4e67-9e7e-ab4b93f2de9a",
-            "--agent",
-            "claude"
-          ],
-          "restoresTranscript": false
-        },
-        "env": {
-          "CLAUDE_BG_SESSION_CREDENTIAL": "none",
-          "CLAUDE_CODE_HOST_SHORT_TEMP_DIRS": "1",
-          "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS": ","
-        },
-        "isolation": "none",
-        "respawnFlags": [
-          "--agent",
-          "claude"
-        ],
-        "crashUploadJudged": true,
-        "fromRoster": true,
-        "agent": "claude",
-        "seed": {
-          "intent": ""
-        },
-        "cols": 168,
-        "rows": 50
-      },
-      "decModes": [
-        2004,
-        2031,
-        1004,
-        1000,
-        1002,
-        1003,
-        1006
-      ],
-      "rvAuth": "3a422231f62009226384852eaef87368",
-      "ptyAuth": "e273dfb81a02e2a6546255d4f94e99b8",
-      "replPid": 3537275,
-      "replProcStart": "894131990"
-    },
     "eb37ba0f": {
       "pid": 3600454,
       "procStart": "580744494",
@@ -211,6 +150,68 @@
       "ptyAuth": "44193999e544d99ba28a971e82590680",
       "replPid": 1628339,
       "replProcStart": "860669276"
+    },
+    "1d28f788": {
+      "pid": 3716479,
+      "procStart": "988844452",
+      "sessionId": "1d28f788-4725-4f5c-82fb-5473a36b3687",
+      "rendezvousSock": "/tmp/cc-daemon-1000/14adf565/rv/1d28f788.sock",
+      "ptySock": "/tmp/cc-daemon-1000/14adf565/spare/f90c908a.pty.sock",
+      "cliVersion": "2.1.340",
+      "startedAt": 1796799859136,
+      "attempt": 1,
+      "cwd": "/home/nicholas-wood/.claude",
+      "dispatch": {
+        "proto": 1,
+        "short": "1d28f788",
+        "nonce": "d8c64a9c",
+        "sessionId": "1d28f788-4725-4f5c-82fb-5473a36b3687",
+        "createdAt": 1796799859131,
+        "source": "fleet",
+        "cwd": "/home/nicholas-wood/.claude",
+        "launch": {
+          "mode": "prompt",
+          "args": [
+            "--session-id",
+            "1d28f788-4725-4f5c-82fb-5473a36b3687",
+            "--agent",
+            "claude",
+            "--",
+            "Can we change the authetnicaion for my poc site to username and password please? Rather than magic link."
+          ],
+          "restoresTranscript": false
+        },
+        "env": {
+          "CLAUDE_BG_SESSION_CREDENTIAL": "env-login",
+          "CLAUDE_CODE_HOST_SHORT_TEMP_DIRS": "1",
+          "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS": ","
+        },
+        "isolation": "none",
+        "respawnFlags": [
+          "--agent",
+          "claude"
+        ],
+        "crashUploadJudged": true,
+        "agent": "claude",
+        "seed": {
+          "intent": "Can we change the authetnicaion for my poc site to username and password please? Rather than magic link."
+        },
+        "cols": 214,
+        "rows": 50
+      },
+      "decModes": [
+        2004,
+        2031,
+        1004,
+        1000,
+        1002,
+        1003,
+        1006
+      ],
+      "rvAuth": "428c2a305aa21c83821a6c51d3a343ea",
+      "ptyAuth": "2302f0c94f82892ba14d682cddbe76c3",
+      "replPid": 3716483,
+      "replProcStart": "988844458"
     }
   }
 }

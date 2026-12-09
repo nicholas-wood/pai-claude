@@ -1,0 +1,20 @@
+"use client";
+
+import { SignInForm } from "./sign-in-form";
+const APP_NAME = "LSV POCs";
+
+/** The hub's sign-in: password or emailed link (see sign-in-form.tsx). */
+export default function SignIn() {
+  return (
+    <main className="auth-shell">
+      <div className="auth-card">
+        <h1>{APP_NAME}</h1>
+        <p className="sub">Life Saving Victoria. Sign in with your password or an emailed link.</p>
+        <SignInForm
+          noAccess="You are signed in, but you are not set up on the LSV POC hub. Ask the State Lifesaving Communications Officer to add you."
+          resetSentHint="is set up on the hub, we have sent it a link. Open it, choose a password, then come back here to sign in."
+        />
+      </div>
+    </main>
+  );
+}

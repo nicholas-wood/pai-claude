@@ -1,0 +1,100 @@
+"use client";
+
+import { sendSignInLinkToEmail } from "firebase/auth";
+import { useState } from "react";
+import { auth } from "@/lib/firebase-client";
+const APP_NAME = "LSV POCs";
+
+/**
+ * Email-link sign-in, sent by Firebase. Passwords are off. Layout and wording
+ * ported from the AccessBuddy-pattern sign-in used on the Service Summary and
+ * Permission Assist (the 6-digit code option is not offered here: it needs a
+ * mail provider the platform does not configure).
+ */
+export default function SignIn() {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sendLink() {
+    const redirect = new URLSearchParams(window.location.search).get("redirect") ?? "/";
+    await sendSignInLinkToEmail(auth, email.trim(), {
+      url: `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirect)}`,
+      handleCodeInApp: true,
+    });
+    window.localStorage.setItem("emailForSignIn", email.trim());
+  }
+
+  async function handleSend(again: boolean) {
+    if (!email.trim()) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await sendLink();
+      if (again) setResent(true);
+      else setSent(true);
+    } catch {
+      setError("We could not send the sign-in link. Please try again shortly.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="auth-shell">
+      <div className="auth-card">
+        <h1>{APP_NAME}</h1>
+        <p className="sub">Life Saving Victoria. Sign in with your email, no password needed.</p>
+        {!sent ? (
+          <>
+            <label htmlFor="email">Email address</label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && handleSend(false)}
+              placeholder="you@example.com"
+            />
+            <button className="primary" onClick={() => handleSend(false)} disabled={loading || !email.trim()}>
+              {loading ? "Sending..." : "Send sign-in link"}
+            </button>
+            {error && <p className="error">{error}</p>}
+            <p className="hint">We will email you a sign-in link.</p>
+          </>
+        ) : (
+          <div className="sent">
+            <div className="icon">✉</div>
+            <p>
+              <strong>Check your email</strong>
+            </p>
+            <p className="hint">
+              We sent a sign-in link to <strong>{email}</strong>. Open it in this browser.
+            </p>
+            {resent && <p className="hint">Link resent.</p>}
+            {error && <p className="error">{error}</p>}
+            <div className="row">
+              <button className="link" onClick={() => handleSend(true)} disabled={loading}>
+                Resend link
+              </button>
+              <button
+                className="link"
+                onClick={() => {
+                  setSent(false);
+                  setResent(false);
+                  setError(null);
+                }}
+              >
+                Use a different email
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

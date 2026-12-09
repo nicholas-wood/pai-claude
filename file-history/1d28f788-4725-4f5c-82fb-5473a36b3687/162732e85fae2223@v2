@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import config from "../../../poc.config.json";
+import { SignInForm } from "./sign-in-form";
+
+const APP_NAME = config.name;
+const APP_ID = config.appId;
+const HUB_URL = process.env.NEXT_PUBLIC_HUB_URL ?? "https://poc.nicholaswood.com.au";
+
+/**
+ * Sign-in by password or emailed link (see sign-in-form.tsx; one password
+ * covers the hub and every POC, as they share one sign-in pool).
+ *
+ * Two ways in, both always available:
+ *  - the LSV POC hub: one sign-in there opens every POC allocated to you;
+ *  - this POC's own password or email-link form, below, which needs nothing from the hub.
+ * On arrival the page asks the hub once, silently, whether you are already
+ * signed in there (the hub answers by sending you back with ?hub=...). Any
+ * ?hub= value means that question has been asked, so it is never asked twice
+ * and a hub outage cannot trap you: /sign-in?hub=none always shows the form.
+ */
+export default function SignIn() {
+  const [checking, setChecking] = useState(true);
+  const [hubNote, setHubNote] = useState<string | null>(null);
+  const [hubHref, setHubHref] = useState(`${HUB_URL}/launch/${APP_ID}`);
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const redirect = encodeURIComponent(p.get("redirect") ?? "/");
+    const hub = p.get("hub");
+    if (!hub) {
+      window.location.replace(`${HUB_URL}/launch/${APP_ID}?silent=1&redirect=${redirect}`);
+      return;
+    }
+    setHubHref(`${HUB_URL}/launch/${APP_ID}?redirect=${redirect}`);
+    if (hub === "noaccess") setHubNote("You are signed in to the LSV POC hub, but this POC has not been allocated to you. Ask the State Lifesaving Communications Officer to add you.");
+    if (hub === "failed") setHubNote("Signing in through the hub did not work this time. You can try again, or sign in here instead.");
+    setChecking(false);
+  }, []);
+
+  if (checking)
+    return (
+      <main className="auth-shell">
+        <div className="auth-card sent">
+          <div className="spinner" />
+          <h1>{APP_NAME}</h1>
+          <p className="hint">Checking your sign-in...</p>
+        </div>
+      </main>
+    );
+
+  return (
+    <main className="auth-shell">
+      <div className="auth-card">
+        <h1>{APP_NAME}</h1>
+        <p className="sub">Life Saving Victoria. Sign in with your password or an emailed link.</p>
+        {hubNote && <p className="error">{hubNote}</p>}
+        <a className="hub-button" href={hubHref}>
+          Continue with the LSV POC hub
+        </a>
+        <p className="divider">
+          <span>or sign in to this POC only</span>
+        </p>
+        <SignInForm
+          noAccess="You are signed in, but this POC has not been allocated to you. Ask the State Lifesaving Communications Officer to add you in the hub, then sign in again."
+          resetSentHint="has access, we have sent it a link. Open it, choose a password, then come back here to sign in. The same password works on the hub and on every POC."
+        />
+      </div>
+    </main>
+  );
+}
