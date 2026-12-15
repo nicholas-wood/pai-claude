@@ -29,12 +29,64 @@ export function connectorReply(root, tool) {
   return { text, body: JSON.stringify(root) };
 }
 
+const IN_BLOCKS = /^(outlook_\w+_search|chat_message_search|sharepoint_(search|folder_search|get_lists|get_list_items)|teams_list_(chats|channel_messages)|onenote_list_\w+)$/;
+export const isHit = block => isObject(block) && !['moreResults', 'totalResultCount', 'truncated', 'columnsNotRead'].some(key => key in block);
+
+function blocksOf(sample) {
+  if (Array.isArray(sample)) return sample;
+  if (isObject(sample)) {
+    if (own(sample, '__text') !== undefined || own(sample, '__data') !== undefined) return blocksOf(sample.__text || (sample.__data ?? ''));
+    const key = Object.keys(sample).find(name => Array.isArray(sample[name])),
+      { [key]: list, ...rest } = sample;
+    return !list ? [sample] : !isHit(rest) ? [...list, rest] : rest.id || rest.uri || Object.keys(rest).length > 2 ? [sample] : list;
+  }
+  const text = String(sample),
+    blocks = [];
+  let [start, done, depth, isQuoted] = [0, 0, 0, false];
+  const note = end => /\w/.test(text.slice(done, end)) && blocks.push(text.slice(done, end).trim());
+  for (let at = 0; at < text.length; at++) {
+    if (isQuoted) text[at] === '\\' ? at++ : (isQuoted = text[at] !== '"');
+    else if (text[at] === '"') isQuoted = depth > 0;
+    else if (text[at] === '{' && (depth || /^\s*"/.test(text.slice(at + 1, at + 40)))) start = depth++ ? start : at;
+    else if (text[at] === '}' && depth && !--depth)
+      try {
+        const value = JSON.parse(text.slice(start, at + 1));
+        note(start);
+        blocks.push(value);
+        done = at + 1;
+      } catch {}
+  }
+  note();
+  return blocks.length === 1 && isObject(blocks[0]) ? blocksOf(blocks[0]) : blocks;
+}
+
+const asBlocks = blocks => ({ content: blocks.map(block => ({ type: 'text', text: typeof block === 'string' ? block : JSON.stringify(block) })) });
+
 const asSent = sample =>
   isObject(sample) && own(sample, '__error') !== undefined
     ? { content: [{ type: 'text', text: String(sample.__error) }], is_error: true }
     : isObject(sample) && (own(sample, '__text') !== undefined || own(sample, '__data') !== undefined)
       ? { content: [{ type: 'text', text: String(sample.__text ?? '') }], structured_content: sample.__data }
       : { content: [{ type: 'text', text: typeof sample === 'string' ? sample : JSON.stringify(sample) }] };
+
+const parsed = sample => {
+  try {
+    return typeof sample === 'string' ? JSON.parse(sample) : sample;
+  } catch {}
+};
+const rowsIn = sample => {
+  const rows = typeof sample === 'string' && parsed(sample) === undefined && /}\s*{/.test(sample) ? blocksOf(sample) : parsed(sample);
+  return Array.isArray(rows) && rows.length && rows.every(isObject) ? rows : undefined;
+};
+const textBlocks = rows => rows.map(row => ({ type: 'text', text: JSON.stringify(row, null, 2) }));
+export const FORMS = {
+  'its text also inside data.result': sample => ({ ...asSent(sample), structured_content: { result: asSent(sample).content[0].text } }),
+  'its list inside data.result': sample => Array.isArray(parsed(sample)) && { ...asSent(sample), structured_content: { result: parsed(sample) } },
+  '1 object after the other': sample => rowsIn(sample) && { content: textBlocks(rowsIn(sample)) },
+  'an empty text, and all in data': sample => isObject(parsed(sample)) && { content: [], structured_content: parsed(sample) },
+  'only 1 object': sample => rowsIn(sample) && { content: textBlocks(rowsIn(sample).slice(0, 1)), plain: asSent(rowsIn(sample).slice(0, 1)) },
+  'an empty text and {result: []}': sample => rowsIn(sample) && { content: [], structured_content: { result: [] }, plain: asSent([]) },
+};
 
 function bared(sample, depth = 0) {
   if (typeof sample === 'string' && depth === 0) {
@@ -141,10 +193,12 @@ export class Gate {
     this.writes = 0;
     this.writers = new Set();
     this.isOut = false;
+    this.isUnmarked = false;
     this.isBare = false;
     this.bareMemo = new Map();
     this.isFull = false;
     this.leavesListsOut = /^(gmail|google (calendar|drive))\b/i.test(grant.name);
+    this.isMicrosoft = /microsoft|365|office|outlook|teams|sharepoint|onedrive/i.test(grant.name);
     this.searches = [];
     this.findsNothing = null;
     this.samples = new Map();
@@ -175,6 +229,9 @@ export class Gate {
     if (this.run === 'action' && !this.hasUsedTap) this.armed = null;
     this.run = null;
   }
+  isRead(name) {
+    return this.reads.has(name) && !this.isUnmarked;
+  }
   call(name, text, run = this.run) {
     if (!this.tools.includes(name))
       throw refusalOf('connector: ' + oneLine(name, 64) + " is not in this widget's list of " + this.name + ' tools');
@@ -185,9 +242,14 @@ export class Gate {
     if (Buffer.byteLength(text) > Gate.inputLimit || !isObject(value))
       throw refusalOf('connector: the input of ' + name + ' must be an object of at most 16 KB');
     const key = name + ' ' + jsonText(value),
-      isRead = this.reads.has(name);
+      isRead = this.isRead(name);
     if (!run) throw refusalOf('connector: call it in load() or in an action, and await it');
+    if (this.isUnmarked && run !== 'action') {
+      this.refused.add(name);
+      throw refusalOf('connector: ' + name + ' changes things, so it runs only in an action, after a tap');
+    }
     if (!isRead && run !== 'action') {
+      this.unsampled ??= name;
       throw refusalOf(
         'connector: ' +
           name +
@@ -200,8 +262,14 @@ export class Gate {
     }
     if ((this.count += 1) > Gate.callsInOneRun) throw refusalOf('connector: at most ' + Gate.callsInOneRun + ' calls in one run');
     const memo = this.isBare ? this.bareMemo : this.memo;
-    const isSearch = isRead && /^(search|list)_(?!labels|calendars)/.test(name),
+    const sample = this.samples.has(key) ? this.samples.get(key) : this.samples.get(name),
+      isListed = IN_BLOCKS.test(name) ? !value.itemId && !value.recent && !value.notebookUrl : /^teams:.*\/messages\/?$|^mail:\/+folders\/?$/.test(value.uri),
+      isFolder = name === 'read_resource' && Array.isArray(sample) && sample.every(line => typeof line === 'string'),
+      blocks = this.isMicrosoft && (isListed || isFolder) && sample !== undefined && sample?.__error === undefined ? blocksOf(sample) : undefined;
+    const isSearch = isRead && (this.isMicrosoft ? isListed && blocks !== undefined : /^(search|list)_(?!labels|calendars)/.test(name)),
       findsNothing = isSearch && this.searches.push(name) - 1 === this.findsNothing?.at;
+    const formed = isRead && this.form && sample !== undefined && !['__text', '__data', '__error'].some(key => isObject(sample) && own(sample, key) !== undefined) && FORMS[this.form](sample);
+    if (formed) return connectorReply(((this.formed = formed), (this.isPlain && formed.plain) || formed), name);
     if (isRead && !this.isOut && !findsNothing && memo.has(key)) return memo.get(key);
     if (!isRead) {
       this.writers.add(this.tap);
@@ -213,15 +281,17 @@ export class Gate {
         if (this.armed) throw refusalOf('this needs a second tap', 'tap');
       }
       this.writes++;
+      this.byTap?.add(name);
       return { text: '', body: '' };
     }
     if (this.isOut) throw refusalOf('Open Claude, then try again.');
-    const sample = this.samples.has(key) ? this.samples.get(key) : this.samples.get(name);
     if (this.isFull) {
       const [longest] = [...this.samples].filter(([at]) => at.startsWith(name + ' ')).map(([, kept]) => kept).sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length);
+      const page = /^sharepoint_get/.test(name) ? 100 : /^outlook|chat/.test(name) ? 25 : 50,
+        fill = most => (blocks ? asBlocks([...filled(blocks.filter(isHit), value, most), ...blocks.filter(block => !isHit(block))]) : asSent(filled(sample ?? longest, value, most)));
       let sent;
-      for (let most = 1000, size = Infinity; most >= 1 && size > Gate.resultLimit; most = Math.floor(Math.min(0.9, Gate.resultLimit / size) * most))
-        size = Buffer.byteLength(JSON.stringify((sent = asSent(filled(sample ?? longest, value, most)))));
+      for (let most = blocks ? page : 1000, size = Infinity; most >= 1 && size > Gate.resultLimit; most = Math.floor(Math.min(0.9, Gate.resultLimit / size) * most))
+        size = Buffer.byteLength(JSON.stringify((sent = fill(most))));
       return this.memo.set(key, connectorReply(sent, name)).get(key);
     }
     if (sample === undefined)
@@ -242,13 +312,13 @@ export class Gate {
           name +
           ' sends no subject and no snippet, and its result in replies.json has them. Put MINIMAL in the place of METADATA_ONLY in that value (for drafts: DRAFT_VIEW_FULL), or take them out of the result',
       );
-    if (findsNothing) return connectorReply(withNothingFound(asSent(sample), name, this.findsNothing.keepsLists), name);
+    if (findsNothing) return connectorReply(blocks ? asBlocks(this.findsNothing.blocks(blocks)) : withNothingFound(asSent(sample), name, this.findsNothing.keepsLists), name);
     if (this.isBare) {
-      const reply = connectorReply(asSent(bared(sample)), name);
+      const reply = connectorReply(blocks ? asBlocks([]) : asSent(bared(sample)), name);
       memo.set(key, reply);
       return reply;
     }
-    const sent = asSent(sample);
+    const sent = blocks ? asBlocks(blocks) : asSent(sample);
     if (Buffer.byteLength(JSON.stringify(sent)) > Gate.resultLimit)
       throw refusalOf('connector: the result of ' + name + ' is over 256 KB. Ask for fewer items or fields');
     const reply = connectorReply(sent, name);

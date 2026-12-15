@@ -74,7 +74,13 @@ export async function main(argv) {
       writeHarness(folder);
     dropTask(folder);
     files = readFiles(folder);
-    const order = unescape(files.raw["task.txt"] ?? ""), named = /reddit(?!(?:o|i|izi[oae]?|ual[ei]|ch)\b|ivit|ometr)|meme-api\.com|redd\.it|reddit-image\.s3\.us-east-1\.amazonaws\.com|reddit\.com|redditgifts\.com|redditinc\.com|redditmedia\.com|redditspace\.com|redditstatic\.com/i.exec(order) ?? /(?<![\p{Script=Latin}\d_/:-])\/?r\/(?!min\b)\w{2,}/u.exec(order);
+    const order = (files.raw["task.txt"] ?? "").replace(/(%[\da-f]{2})+/gi, (part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return unescape(part);
+      }
+    }), named = /reddit(?!(?:o|i|izi[oae]?|ual[ei]|ions?|ch)(?![a-z])|ivit|ometr)|meme-api\.com|redd\.it|reddit-image\.s3\.us-east-1\.amazonaws\.com|reddit\.com|redditgifts\.com|redditinc\.com|redditmedia\.com|redditspace\.com|redditstatic\.com/i.exec(order) ?? /(?<![\p{Script=Latin}\d_/:-])\/?r\/(?!min\b)\w{2,}/u.exec(order);
     if (named && (!argv.includes("--phone") || argv.includes("--page") || argv.includes("--routine"))) {
       removePage(folder);
       console.log('No page and no task: task.txt has "' + prefix(named[0], 40) + '". ' + `No widget or scheduled task can use Reddit: no data and no picture, also not through a proxy or a service that passes on its posts. Tell the person so plainly, and offer another source. Take it out of task.txt, also from a line that only forbids it or has it as a topic. Then run check.mjs again, with no --back. Or publish nothing. For a task that exists, ask the person first: TO CHANGE (a source goes) or TO STOP, in the output of --updates. If the person keeps that task as it is, publish nothing.
@@ -155,6 +161,8 @@ function readFiles(folder) {
   if (!isObject(input))
     throw new Error("widget.json is not an object");
   delete input.skill;
+  if (isObject(input.connector))
+    delete input.connector.reads;
   if (isObject(input.look))
     delete input.look.verdict;
   const needsCut = withoutVerdict(raw["widget.json"]) !== undefined;
@@ -205,7 +213,7 @@ function printRoutine(argv, folder, { input, replies }) {
   const { perDay } = cronOf(row.cron);
   if (perDay > 1)
     console.log("This task has " + perDay + " runs a day. If the person has not yet said yes to what that costs, ask first (HOW OFTEN in the rules). For a task that already runs so often, ask nothing.");
-  console.log(`For a new widget: call create_trigger with these 4 fields as they are, and the other fields as the rules say (check.mjs --updates prints them, under AFTER THE PUBLISH). To change a widget: follow TO CHANGE there, which says when to ask the person first.
+  console.log(`For a new widget: call create_trigger with these 4 fields as they are, and the other fields as the rules say (check.mjs --updates prints them, under AFTER THE PUBLISH). To change a widget: follow TO CHANGE there, which says when to ask the person first. A "most" that you added or raised for their message is a change of the shape.
 ` + JSON.stringify(routineArgs(input, row, task, url, value), null, 1) + `
 Once the task is there, this list takes the place of the list from --page (keep its Note). ` + ending(input, parsed.rows));
   return 0;

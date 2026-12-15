@@ -4,6 +4,7 @@ import { nthText } from './input.mjs';
 import { lint, tapOf, walk } from './node.mjs';
 import { Runtime } from './runtime.mjs';
 import { laterDays } from './words.mjs';
+import { FORMS, isHit } from './connectors.mjs';
 import { cronOf, emptied } from './updates.mjs';
 import { render } from './render.mjs';
 
@@ -85,10 +86,26 @@ export async function drawConnectorStates(v) {
     }
   }
   gate.isBare = false;
-  if (!gate.leavesListsOut) return;
+  if (!gate.leavesListsOut && !gate.isMicrosoft) return;
   const load = findsNothing => ((gate.findsNothing = findsNothing), v.runLoad().catch(error => error));
   await load(null);
   for (const [at, tool] of gate.searches.entries()) {
+    if (gate.isMicrosoft) {
+      const isGone = !/^outlook|message/.test(tool) && /^Error\b/.test((await load({ at, blocks: () => [{ truncated: false }, { totalResultCount: 0 }] }))?.message);
+      for (const [result, blocks] of [
+        !isGone && ['an empty text', () => []],
+        !isGone && /^outlook|^sharepoint.*search/.test(tool) && ['only a note in words', () => ['Note: dates with no offset were read as UTC.']],
+        !isGone && ['1 object', all => (all.some(block => block?.totalResultCount) ? all : all.filter(isHit).slice(0, 1))],
+        ['the objects and then one with totalResultCount', all => [...all.filter(isHit), { totalResultCount: all.filter(isHit).length }]],
+      ].filter(Boolean)) {
+        if (v.hasFaults) break;
+        const state = await load({ at, blocks }),
+          found = ' when ' + tool + ' sends ' + result;
+        if (!(state instanceof Error)) render(v, state, found);
+        else v.report.add('load', state.message + '. The person would see a failed load: parse the lines of text that begin with {, leave out the page mark, and take no row for an empty list', { state: found });
+      }
+      continue;
+    }
     if (v.hasFaults || (await load({ at, keepsLists: true })) instanceof Error) continue;
     const state = await load({ at, keepsLists: false }),
       found = ' when ' + tool + ' finds nothing and leaves its list out';
@@ -104,6 +121,81 @@ export async function drawConnectorStates(v) {
       );
   }
   gate.findsNothing = null;
+}
+
+const MARKS_READS = /^(gmail|google |microsoft 365|notion|slack|linear|todoist|hubspot|atlassian|clickup|trello|airtable|sentry|monday)/i;
+
+const KNOWN_FORM = /^(gmail|google |notion|slack)/i;
+
+export async function drawOtherForms(v) {
+  const { gate, info } = v.runtime,
+    hadFaults = v.hasFaults;
+  await drawUnmarkedReads(v);
+  if (!v.input.connector || !info.hasLoad || hadFaults || gate.isMicrosoft || KNOWN_FORM.test(gate.name)) return;
+  const said = { wrongValues: new Set(v.runtime.wrongValues), failedFetches: [...v.runtime.failedFetches], console: [...v.runtime.console], storage: new Map(v.runtime.storage), readAfter: v.runtime.readAfter },
+    shown = async () => {
+      const state = await v.runLoad(),
+        words = [];
+      for (const family of v.families) walk(v.timeline(state, family)[0].tree, node => node.type === 'Text' && words.push(node.text));
+      return words.join('\n');
+    },
+    { frozen } = v,
+    { unsampled } = gate;
+  v.frozen ??= Date.now();
+  const usual = await shown().catch(() => undefined),
+    isSteady = usual === (await shown().catch(() => undefined));
+  let fault;
+  for (gate.form of usual === undefined ? [] : Object.keys(FORMS)) {
+    gate.formed = undefined;
+    fault = await shown().then(
+      words => isSteady && gate.formed && !gate.formed.plain && words !== usual && 'the widget shows other words',
+      error => error.message,
+    );
+    if (fault && gate.formed?.plain) fault = await ((gate.isPlain = true), shown()).then(() => fault, () => undefined);
+    gate.isPlain = false;
+    if (fault) break;
+  }
+  const state = ' when ' + gate.name + ' sends ' + gate.form;
+  Object.assign(gate, { form: undefined, unsampled });
+  v.frozen = frozen;
+  Object.assign(v.runtime, said);
+  if (!fault) return;
+  const mend = 'You see only the text of a result, so you cannot tell if it does. Read each result by seen() of the rules of --connector';
+  if (v.input.design === true && v.input.holdsMarks !== false) v.report.add('load', fault + '. ' + mend, { state });
+  else v.report.notes.push('If the phone refused this widget at load(): it fails' + state + ' (' + fault + '). ' + mend);
+}
+
+async function drawUnmarkedReads(v) {
+  const { gate, info } = v.runtime;
+  if (!v.input.connector || !info.hasLoad || v.hasFaults || MARKS_READS.test(gate.name) || !gate.reads.size) return;
+  const label = ' when the server of ' + gate.name + ' does not mark its reads',
+    kept = { writes: gate.writes, writers: new Set(gate.writers), armed: gate.armed },
+    said = { wrongValues: new Set(v.runtime.wrongValues), failedFetches: [...v.runtime.failedFetches], console: [...v.runtime.console], storage: new Map(v.runtime.storage), readAfter: v.runtime.readAfter },
+    holds = v.input.design === true && v.input.holdsMarks !== false;
+  let fault;
+  Object.assign(gate, { isUnmarked: true, byTap: new Set(), refused: new Set() });
+  try {
+    const state = await v.runLoad(),
+      taps = new Map();
+    for (const family of v.families)
+      walk(v.timeline(state, family)[0].tree, node => {
+        const tap = tapOf(node, v.actions);
+        if (tap && !tap.isOff && tap.action !== v.input.textInput?.action) taps.set(tap.action + tap.shown, { ...tap, family });
+      });
+    for (const { action, args, family } of [...taps.values()].slice(0, 6)) for (let after = state, tap = 0; tap < 8; tap++) after = await v.runAction(action, args, after, family);
+    const [first] = gate.refused;
+    if (first && ![...gate.refused].some(tool => gate.byTap.has(tool))) fault = 'no control gets to call ' + first;
+    else if (holds) render(v, state, label);
+  } catch (error) {
+    fault = error.message;
+  }
+  fault ??= [...v.runtime.wrongValues].find(line => !said.wrongValues.has(line));
+  Object.assign(v.runtime, said);
+  Object.assign(gate, kept, { isUnmarked: false, byTap: undefined });
+  if (!fault) return;
+  const text = fault + '. You cannot see if it does, and the phone then installs no such widget. Follow NO MARK in the rules of --connector';
+  if (holds) v.report.add('load', text, { state: label });
+  else v.report.notes.push('If the phone refused this widget at load(): it fails' + label + ' (' + fault + '). Follow NO MARK in the rules of --connector');
 }
 
 export async function drawFullLists(v) {

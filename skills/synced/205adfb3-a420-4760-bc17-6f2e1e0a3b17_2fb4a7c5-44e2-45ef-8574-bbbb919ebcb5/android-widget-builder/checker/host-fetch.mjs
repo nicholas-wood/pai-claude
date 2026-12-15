@@ -24,12 +24,34 @@ export function refusal(url, hosts) {
   return undefined;
 }
 
+const ESPN = '. For a team ask /teams/<id> (nextEvent, record), and /scoreboard/<event id> for 1 game. For a league ask /scoreboard?dates=YYYYMMDD, 1 day at a time, for a few days';
+const RATES = 'api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,EGP, which sends [{date, base, quote, rate}]';
+const IN_V1 = /^(AUD|BRL|CAD|CHF|CNY|CZK|DKK|EUR|GBP|HKD|HUF|IDR|ILS|INR|ISK|JPY|KRW|MXN|MYR|NOK|NZD|PHP|PLN|RON|SEK|SGD|THB|TRY|USD|ZAR)$/i;
+const ELSE = '. Take another source, or leave it out and tell the person';
+const ENDED = [
+  [/^site(\.web)?\.api\.espn\.com\/.*\/scoreboard\/?\?(.*&)?dates=\d{8}-\d/, 'ESPN refuses a range of dates' + ESPN],
+  [/^site(\.web)?\.api\.espn\.com\/.*\/(nba|nhl|mlb)\/teams\/\w+\/schedule(?!.*seasontype=[13]\b)/, 'this schedule is too large for the phone' + ESPN],
+  [/^api\.frankfurter\.app\//, 'it has moved. Use ' + RATES],
+  [/^(www\.)?thesportsdb\.com\/api\/v1\/json\/[123]\//, 'the free key has changed. Write /json/123/'],
+  [/^(api\.nasa\.gov\/planetary\/apod|apod\.nasa\.gov\/)/, 'it has moved. Use science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=1, which sends [{date, title, media_type, hdurl}]. The picture is on assets.science.nasa.gov: give it ?w=800'],
+  [/^www3?\.nhk\.or\.jp\/rss\/news\//, 'it has moved to news.web.nhk/n-data/conf/na/rss/'],
+  [/^(www\.)?stooq\.(com|pl)\/(?!.*apikey=)/, 'it wants a key' + ELSE],
+  [/^api\.jikan\.moe\//, 'it has shut down' + ELSE],
+];
+export function endOf(url) {
+  const address = (url.hostname.replace(/\.+$/, '') + url.pathname + url.search).toLowerCase(),
+    lacking = /^api\.frankfurter\.dev\/v1\/(latest|[\d-]+\.\.)/.test(address) && ['base', 'symbols', 'from', 'to'].flatMap(key => url.searchParams.get(key)?.split(',') ?? []).find(code => /^[a-z]{3}$/i.test(code) && !IN_V1.test(code));
+  return lacking ? 'v1 has no ' + lacking + '. Use ' + RATES : ENDED.find(([form]) => form.test(address))?.[1];
+}
+export const isInAMend = words => ENDED.some(([, mend]) => mend.includes(words));
+
 const REDDIT = ['redd.it', 'reddit-image.s3.us-east-1.amazonaws.com', 'reddit.com', 'redditgifts.com', 'redditinc.com', 'redditmedia.com', 'redditspace.com', 'redditstatic.com', 'meme-api.com'];
 
 export function usesReddit({ hosts, code }, task) {
-  const inCode = [...unescape(String(code)).matchAll(/\/\/([\w.-]+)/g)].map(found => found[1]);
-  const names = [hosts ?? [], inCode].flat().map(name => String(name).toLowerCase().replace(/\.+$/, ''));
-  return names.some(name => REDDIT.some(own => name === own || name.endsWith('.' + own))) || /(?<![\p{L}\d_/])((sub)?reddits?(?!\p{L})|\/?r\/(?!min\b)\w\w)/iu.test(task ?? '');
+  const inCode = [...unescape(String(code)).matchAll(/\/\/([\w.-]+)/g)].map(found => found[1]),
+    words = unescape(task ?? '');
+  const names = [hosts ?? [], inCode, words.match(/[\w.-]+/g) ?? []].flat().map(name => String(name).toLowerCase().replace(/\.+$/, ''));
+  return names.some(name => REDDIT.some(own => name === own || name.endsWith('.' + own))) || /reddit(?!o(?!r)|i(?![ins])|ual|ch)/i.test(words) || /(?<![\p{Script=Latin}\d_/])(?<!:(?=\/))\/?r\/(?!min\b)\w\w/u.test((task ?? '').replace(/%2F/gi, '/').replace(/%3A/gi, ':'));
 }
 
 const PLAIN_NAME = String.raw`(METHOD|OVERRIDE|VERB(?![A-Z]))[A-Z_-]{0,24}[^A-Z=:&;?]*[=:]`,

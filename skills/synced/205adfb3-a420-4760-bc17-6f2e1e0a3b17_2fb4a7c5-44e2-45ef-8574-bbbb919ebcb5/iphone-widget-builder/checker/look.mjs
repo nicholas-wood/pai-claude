@@ -29,6 +29,9 @@ const TOOLKIT = text("toolkit");
 const REFUSED = text("refused");
 const EXAMPLES = text("examples");
 const DATES = text("dates");
+const DOSES = text("doses");
+const LIMITS = text("limits");
+const SITES = text("sites");
 const hashOf = (words) => {
   let hash = 2166136261;
   for (const c of words)
@@ -250,11 +253,14 @@ Build it all the way: a stranger who cannot read the words names the subject. If
     "CALLS. If your shell tool is `bash_tool`, your reply can end after 50 tool calls, published or not. So read start.js with 1 `cat`, and put edits to the same part of a file into 1 call. After call 40 mend nothing more, unless no run has let you go on: finish step 5 (with --back if the last run did not let you go on), and publish as --page says.",
     DIRECTIONS,
     DATA_SHAPES,
+    build === "digest" ? "" : SITES,
     build ? EXAMPLES.split(`
 `).at(-1).replace("Take the build from it", "THE EXAMPLE. Take the build from it") : EXAMPLES,
     build === "digest" ? "" : STATES,
     level >= 4 && ASKS_FOR_MANNER.test(idea.asked) && build !== "digest" ? PICTURE : "",
     DATES,
+    build === "digest" ? "" : LIMITS,
+    build === "meds" || (build !== "digest" && /\b(?:medic(?!al)|(?:dose|pill|med|tablet)s?\b)/i.test(said(value.core))) ? DOSES : "",
     build === "digest" ? "" : SMART_STACK,
     ASKS_FOR_MANNER.test(idea.asked) && build !== "digest" ? TOOLKIT : "",
     REFUSED,
