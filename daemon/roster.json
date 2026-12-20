@@ -1,7 +1,7 @@
 {
   "proto": 1,
-  "supervisorPid": 1933606,
-  "updatedAt": 1796849683146,
+  "supervisorPid": 3169594,
+  "updatedAt": 1797760431269,
   "workers": {
     "eb37ba0f": {
       "pid": 3600454,
@@ -74,123 +74,61 @@
       "replPid": 3600460,
       "replProcStart": "580744503"
     },
-    "1d28f788": {
-      "pid": 3716479,
-      "procStart": "988844452",
-      "sessionId": "1d28f788-4725-4f5c-82fb-5473a36b3687",
-      "rendezvousSock": "/tmp/cc-daemon-1000/14adf565/rv/1d28f788.sock",
-      "ptySock": "/tmp/cc-daemon-1000/14adf565/spare/f90c908a.pty.sock",
-      "cliVersion": "2.1.340",
-      "startedAt": 1796799859136,
+    "788018bc": {
+      "pid": 3176165,
+      "procStart": "1083520901",
+      "sessionId": "788018bc-fc6f-42e0-9af2-65f006fc3d63",
+      "rendezvousSock": "/tmp/cc-daemon-1000/14adf565/rv/788018bc.sock",
+      "ptySock": "/tmp/cc-daemon-1000/14adf565/spare/a454736a.pty.sock",
+      "cliVersion": "2.1.353",
+      "startedAt": 1797744204033,
       "attempt": 1,
       "cwd": "/home/nicholas-wood/.claude",
       "dispatch": {
         "proto": 1,
-        "short": "1d28f788",
-        "nonce": "d8c64a9c",
-        "sessionId": "1d28f788-4725-4f5c-82fb-5473a36b3687",
-        "createdAt": 1796799859131,
-        "source": "fleet",
-        "cwd": "/home/nicholas-wood/.claude",
-        "launch": {
-          "mode": "prompt",
-          "args": [
-            "--permission-mode",
-            "acceptEdits",
-            "--session-id",
-            "1d28f788-4725-4f5c-82fb-5473a36b3687",
-            "--agent",
-            "claude",
-            "--",
-            "Can we change the authetnicaion for my poc site to username and password please? Rather than magic link."
-          ],
-          "restoresTranscript": false
-        },
-        "env": {
-          "CLAUDE_BG_SESSION_CREDENTIAL": "env-login",
-          "CLAUDE_CODE_HOST_SHORT_TEMP_DIRS": "1",
-          "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS": ","
-        },
-        "isolation": "none",
-        "respawnFlags": [
-          "--permission-mode",
-          "acceptEdits",
-          "--agent",
-          "claude"
-        ],
-        "crashUploadJudged": true,
-        "agent": "claude",
-        "seed": {
-          "intent": "Can we change the authetnicaion for my poc site to username and password please? Rather than magic link."
-        },
-        "cols": 214,
-        "rows": 50,
-        "fromRoster": true
-      },
-      "decModes": [
-        2004,
-        2031,
-        1004,
-        1000,
-        1002,
-        1003,
-        1006
-      ],
-      "rvAuth": "428c2a305aa21c83821a6c51d3a343ea",
-      "ptyAuth": "2302f0c94f82892ba14d682cddbe76c3",
-      "replPid": 3716483,
-      "replProcStart": "988844458"
-    },
-    "89fdcb2e": {
-      "pid": 1628328,
-      "procStart": "860669267",
-      "sessionId": "89fdcb2e-263c-4f0c-920b-b364a63ce275",
-      "rendezvousSock": "/tmp/cc-daemon-1000/14adf565/rv/89fdcb2e.sock",
-      "ptySock": "/tmp/cc-daemon-1000/14adf565/spare/d69b145e.pty.sock",
-      "cliVersion": "2.1.331",
-      "startedAt": 1795515805417,
-      "attempt": 1,
-      "cwd": "/home/nicholas-wood/.claude",
-      "dispatch": {
-        "proto": 1,
-        "short": "89fdcb2e",
-        "nonce": "987ced10",
-        "sessionId": "89fdcb2e-263c-4f0c-920b-b364a63ce275",
-        "createdAt": 1795515805412,
+        "short": "788018bc",
+        "nonce": "eb0b06cc",
+        "sessionId": "788018bc-fc6f-42e0-9af2-65f006fc3d63",
+        "createdAt": 1797744204021,
         "source": "fleet",
         "cwd": "/home/nicholas-wood/.claude",
         "launch": {
           "mode": "resume",
-          "sessionId": "89fdcb2e-263c-4f0c-920b-b364a63ce275",
-          "transcriptPath": "/home/nicholas-wood/.claude/projects/-home-nicholas-wood--claude/89fdcb2e-263c-4f0c-920b-b364a63ce275.jsonl",
+          "sessionId": "788018bc-fc6f-42e0-9af2-65f006fc3d63",
+          "transcriptPath": "/home/nicholas-wood/.claude/projects/-home-nicholas-wood--claude/788018bc-fc6f-42e0-9af2-65f006fc3d63.jsonl",
           "fork": false,
           "flagArgs": [
             "--agent",
             "claude",
             "--permission-mode",
-            "auto",
+            "acceptEdits",
             "--model",
             "fable[1m]"
           ],
           "restoresTranscript": true
         },
-        "env": {},
+        "env": {
+          "CLAUDE_CODE_HOST_SHORT_TEMP_DIRS": "1",
+          "BUN_ENABLE_CRASH_REPORTING": "0",
+          "CLAUDE_CODE_LAUNCHED_BY_SESSION_IDS": ","
+        },
         "isolation": "none",
         "respawnFlags": [
           "--agent",
           "claude",
           "--permission-mode",
-          "auto",
+          "acceptEdits",
           "--model",
           "fable[1m]"
         ],
-        "fromRoster": true,
+        "crashUploadJudged": true,
+        "wakes": true,
         "agent": "claude",
         "seed": {
           "intent": "",
-          "name": "lsv-service-summary-deploy"
+          "name": "accessbuddy-member-email-merge"
         },
-        "cols": 168,
+        "cols": 214,
         "rows": 50
       },
       "decModes": [
@@ -200,23 +138,24 @@
         1000,
         1002,
         1003,
-        1006
+        1006,
+        1049
       ],
       "firedInteractiveMarks": [
         {
           "kind": "content_paint",
-          "msgsLoaded": 2822,
-          "msgsInJsonl": 2822,
-          "msgsRenderedAtFirstPaint": 2822
+          "msgsLoaded": 860,
+          "msgsInJsonl": 860,
+          "msgsRenderedAtFirstPaint": 860
         },
         {
           "kind": "prompt_idle"
         }
       ],
-      "rvAuth": "4feb90716f33ed30a210dee33f04700d",
-      "ptyAuth": "44193999e544d99ba28a971e82590680",
-      "replPid": 1628339,
-      "replProcStart": "860669276"
+      "rvAuth": "eb223e18150daa3b213b4996c7ab946d",
+      "ptyAuth": "5f4136ee10cbe8f8a046ab70c72c9044",
+      "replPid": 3176230,
+      "replProcStart": "1083520920"
     }
   }
 }

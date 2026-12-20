@@ -12,6 +12,7 @@ from enum import IntEnum
 from crypto_config_patterns import CRYPTO_CONFIG_PATTERNS
 from crypto_patterns import CRYPTO_PATTERNS
 from crypto_languages import LANGUAGE_CRYPTO_PATTERNS
+from workflow_patterns import is_workflow, risky_edit, risky_workflow
 
 
 _JS_EXTS = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts", ".vue", ".svelte")
@@ -89,13 +90,43 @@ def _child_process_exec():
 
 _CHILD_PROCESS_EXEC = _child_process_exec()
 
+
+def _safe_html_value():
+    """Regex for a value that puts no untrusted text in the page, read from just
+    after `innerHTML =`: a whole string written out in the code, or a plain
+    `DOMPurify.sanitize(value)`, with no options.
+
+    The value has to end there. `'<b>' + name`, `'' || html` and a string that
+    goes on with a method call do not match, nor does one cut off by the end of
+    an edit. Neither does text that looks like a string but is code that builds
+    code ("el.innerHTML = '" + html + "';"). Every repeat is bounded.
+    """
+    quote = r"[\x22\x27`]"
+    put_in = rf"(?!\$\{{|\{{\{{|<%|%s|{quote}\s{{0,5}}[+,.)]|[+,]\s{{0,5}}{quote})"
+    string = "|".join(
+        rf"{q}(?:{put_in}[^{q}\\{stop}]|\\.){{0,4000}}{q}"
+        for q, stop in ((r"\x22", r"\n"), (r"\x27", r"\n"), ("`", ""))
+    )
+    # A comma or spread would bring in options, which can allow scripts.
+    plain = r"(?:(?!\.\.\.)[^(){}\x22\x27`,]){0,200}"
+    inner = r"\([^(){}\x22\x27`]{0,200}\)"
+    sanitized = rf"DOMPurify\.sanitize\({plain}(?:{inner}{plain}){{0,3}}\)"
+    # A line break ends the value unless the next line carries on with an
+    # operator, a bracket, a template or a comment.
+    end = r"[^\S\n]{0,50}(?:[;,)}\]:]|\n\s{0,200}[\w$@#})\]])"
+    return rf"\s{{0,200}}(?:{string}|{sanitized}){end}"
+
+
+_SAFE_HTML_VALUE = _safe_html_value()
+
 # Security patterns configuration
 SECURITY_PATTERNS = [
     {
         "ruleName": "github_actions_workflow",
-        "path_check": lambda path: ".github/workflows/" in path
-        and (path.endswith(".yml") or path.endswith(".yaml")),
-        "reminder": """⚠️ Security Warning: You are editing a GitHub Actions workflow file. Be aware of these security risks:
+        "path_filter": is_workflow,
+        "check": risky_workflow,
+        "check_edit": risky_edit,
+        "reminder": """⚠️ Security Warning: This edit of a GitHub Actions workflow uses text or code that an outsider can control. Check for these risks:
 
 1. **Command Injection**: Never use untrusted input (like issue titles, PR descriptions, commit messages) directly in run: commands without proper escaping
 2. **Use environment variables**: Instead of ${{ github.event.issue.title }}, use env: with proper quoting
@@ -194,8 +225,10 @@ Only use exec() if you absolutely need shell features and the input is guarantee
         # docs/example HTML, playground/self-contained skills that hardcode
         # innerHTML strings with zero user input (#410).
         "path_filter": lambda p: p.endswith(_JS_EXTS),
-        # An assignment (`=` or `+=`), not a `==` or `===` comparison.
-        "regex": r"\.innerHTML\s*\+?=(?!=)",
+        # An assignment, not a `==` or `===` comparison, and not of a value that
+        # is safe as written. `+=` always counts, and so does Vue's attribute
+        # `.innerHTML="name"`, where the string is code: nothing is before its dot.
+        "regex": rf"\.innerHTML\s*(?:\+=|=(?!=)(?!{_SAFE_HTML_VALUE}))|(?<![\w$)\]!?])\.innerHTML\s*=(?!=)",
         "reminder": "⚠️ Security Warning: Setting innerHTML with untrusted content can lead to XSS vulnerabilities. Use textContent for plain text or safe DOM methods for HTML content. If you need HTML support, consider using an HTML sanitizer library such as DOMPurify.",
     },
     {

@@ -1,0 +1,51 @@
+// Local, read-only probe of the fire danger panel and both Word exports. Serves the built page in standalone mode
+// with seeded localStorage; touches no shared data.
+const REPO = process.argv[2];
+const OUT = process.argv[3];
+const { chromium } = await import(`${REPO}/node_modules/playwright/index.mjs`);
+const { parseFireDanger } = await import(`${REPO}/src/lib/weather/parse.ts`);
+const { mergeFireDanger } = await import(`${REPO}/src/lib/weather/job.ts`);
+const fs = await import("node:fs");
+
+const fire = mergeFireDanger(undefined, parseFireDanger(fs.readFileSync(`${REPO}/test/fixtures/IDV18555.xml`, "utf8")), "2026-12-09", new Date().toISOString());
+const days = ["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"];
+const seed: Record<string, unknown> = {
+  "config/settings": { weatherAreas: { Central: ["Kingston"], East: [], West: [] } },
+  "config/fireDanger": fire,
+};
+for (const d of days) seed[`weather/${d}`] = { date: d, regions: { Kingston: { min: "14", max: "22", wind: "15-25", windDir: "S", rain: "0", uv: "11" } }, manual: [] };
+
+const server = Bun.serve({
+  port: 0,
+  fetch(req) {
+    const p = new URL(req.url).pathname;
+    if (p === "/" || p === "/index.html") return new Response(Bun.file(`${REPO}/oss/index.html`), { headers: { "content-type": "text/html" } });
+    if (p.startsWith("/vendor/")) return new Response(Bun.file(`${REPO}/public${p}`));
+    return new Response("nf", { status: 404 });
+  },
+});
+const url = `http://localhost:${server.port}/`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
+const errors: string[] = [];
+page.on("pageerror", (e: Error) => errors.push(e.message));
+await page.addInitScript((s: string) => localStorage.setItem("oss-data", s), JSON.stringify(seed));
+await page.goto(url + "#weather");
+await page.waitForTimeout(1500);
+await page.evaluate("S.view='weather'; rerender()");
+await page.waitForTimeout(500);
+const panel = await page.evaluate("document.querySelector('#w-fire') ? document.querySelector('#w-fire').innerText : 'NO PANEL'");
+console.log("PANEL:\n" + panel);
+await page.locator("#w-fire").screenshot({ path: `${OUT}/panel.png` });
+
+const docText = async (expr: string) => page.evaluate(`(async () => { const blob = await (${expr}); const z = await JSZip.loadAsync(blob); return z.file("word/document.xml").async("string"); })()`);
+const tplXml = (await docText(`exportFromTemplate(${JSON.stringify(days)}, "tue").then(r => r.blob)`)) as string;
+fs.writeFileSync(`${OUT}/template-document.xml`, tplXml);
+await page.evaluate(`S.filters.from=${JSON.stringify(days[0])}; S.filters.to=${JSON.stringify(days.at(-1))}; window.__blob=null; saveBlob = async (n, b) => { window.__blob = b; return true; };`);
+await page.evaluate("exportDocxPlain()");
+await page.waitForTimeout(1500);
+const plainXml = (await docText("Promise.resolve(window.__blob)")) as string;
+fs.writeFileSync(`${OUT}/plain-document.xml`, plainXml);
+console.log("ERRORS:", errors.length ? errors : "none");
+await browser.close();
+server.stop();

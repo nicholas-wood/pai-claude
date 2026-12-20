@@ -1,0 +1,33 @@
+/**
+ * Date-range helpers must use the browser's LOCAL calendar day, never UTC
+ * (2026-12-08): toISOString() put "today" on yesterday every Melbourne morning
+ * before 11:00, so the envelope detail list hid everything dated today (Nick's
+ * Adhoc to Accountant move). Assertions compare against local date parts, so
+ * they hold in any runner timezone and fail under the old code whenever the
+ * local and UTC dates differ (run with TZ=Australia/Melbourne to see it).
+ */
+import { describe, it, expect } from "bun:test";
+import { namedPeriodRange, rollingRange, calendarRange } from "./utils";
+
+const local = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// 09:30 local on 8 Dec: in Melbourne (UTC+11) that is still 7 Dec in UTC.
+const MORNING = new Date(2026, 11, 8, 9, 30);
+
+describe("date ranges use the local calendar day", () => {
+  it("this-month and this-fy end today and this-month starts on the 1st", () => {
+    expect(namedPeriodRange("this-month", MORNING)).toEqual({ from: "2026-12-01", to: local(MORNING) });
+    expect(namedPeriodRange("this-fy", MORNING)).toEqual({ from: "2026-07-01", to: local(MORNING) });
+    expect(local(MORNING)).toBe("2026-12-08");
+  });
+
+  it("last-month spans the whole previous month", () => {
+    expect(namedPeriodRange("last-month", MORNING)).toEqual({ from: "2026-11-01", to: "2026-11-30" });
+  });
+
+  it("rolling and calendar ranges end today", () => {
+    expect(rollingRange(3, MORNING)).toEqual({ from: "2026-09-08", to: "2026-12-08" });
+    expect(calendarRange(3, MORNING)).toEqual({ from: "2026-10-01", to: "2026-12-08" });
+  });
+});

@@ -1,0 +1,38 @@
+#!/usr/bin/env bun
+/**
+ * Run the BOM weather job from a terminal (ops rerun or local test).
+ *   bun run weather                     fetch, apply to Firestore, print summary
+ *   bun run weather --dry-run <file>    fetch and print the grid using weatherAreas/Sites from a data file, no writes
+ *   bun run weather --feed              print the lsv-bom-weather feed JSON (what the bookmarklet would copy)
+ *   bun run weather --fire              print the district fire danger ratings (IDV18555), no writes
+ */
+import { readFileSync } from "node:fs";
+import { fetchBomProducts } from "../src/lib/weather/ftp";
+import { buildFeed, formatIssued, parseFireDanger } from "../src/lib/weather/parse";
+import { bomFeedToGrid, type WeatherSettings } from "../src/lib/weather/mapping";
+
+const xml = await fetchBomProducts();
+const feed = buildFeed(xml);
+if (process.argv.includes("--fire")) {
+  if (!xml.fire) throw new Error("IDV18555 was not fetched");
+  const fire = parseFireDanger(xml.fire);
+  console.log(`issued: ${formatIssued(fire.issued)} (${fire.issued})`);
+  console.table(Object.fromEntries(fire.districts.map((d) => [d, Object.fromEntries(Object.entries(fire.ratings[d]).map(([date, r]) => [date, `${r.rating}${r.fbi ? ` (FBI ${r.fbi})` : ""}`]))])));
+} else if (process.argv.includes("--feed")) {
+  console.log(JSON.stringify(feed));
+} else if (process.argv.includes("--dry-run")) {
+  const file = process.argv[process.argv.indexOf("--dry-run") + 1];
+  if (!file) throw new Error("--dry-run needs a data file path (for config/settings weatherAreas)");
+  const settings = (JSON.parse(readFileSync(file, "utf8")).docs["config/settings"] ?? {}) as WeatherSettings;
+  const { weatherDays } = await import("../src/lib/weather/job");
+  const { out, missing } = bomFeedToGrid(feed, weatherDays(), settings);
+  console.log(`issued: ${formatIssued(feed.issued)} (${feed.issued})  missing: ${missing.join(", ") || "none"}`);
+  for (const [date, regions] of Object.entries(out)) {
+    console.log(`\n${date}`);
+    console.table(regions);
+  }
+} else {
+  const { applyFeed, applyFireDanger } = await import("../src/lib/weather/job");
+  console.log(await applyFeed(feed, "cli"));
+  if (xml.fire) console.log(await applyFireDanger(parseFireDanger(xml.fire)));
+}
